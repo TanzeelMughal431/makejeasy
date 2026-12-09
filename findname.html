@@ -3,300 +3,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Find Name &amp; GitHub Config — Workspace Hub</title>
-  <style>
-    :root {
-      --bg-base: #09090b;
-      --bg-surface: #121216;
-      --bg-card: #16161c;
-      --bg-input: #0d0d11;
-      --border-subtle: rgba(212, 175, 55, 0.18);
-      --border-strong: rgba(212, 175, 55, 0.45);
-      --gold-primary: #d4af37;
-      --gold-light: #f3d576;
-      --gold-glow: rgba(212, 175, 55, 0.16);
-      --text-main: #f4f4f6;
-      --text-muted: #9ca3af;
-      --text-dim: #6b7280;
-      --danger-bg: rgba(127, 29, 29, 0.25);
-      --danger-border: rgba(248, 113, 113, 0.35);
-      --danger-text: #fca5a5;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(212, 175, 55, 0.08), transparent 35%),
-        radial-gradient(circle at 85% 90%, rgba(212, 175, 55, 0.06), transparent 40%),
-        var(--bg-base);
-      color: var(--text-main);
-      min-height: 100vh;
-      padding: 32px 20px;
-      line-height: 1.5;
-    }
-
-    .container {
-      max-width: 980px;
-      margin: 0 auto;
-    }
-
-    /* Top Bar */
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 16px;
-      padding: 20px 24px;
-      margin-bottom: 22px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .brand-mark {
-      width: 42px;
-      height: 42px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #f3d576, #b88917);
-      color: #09090b;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      box-shadow: 0 4px 16px rgba(212, 175, 55, 0.28);
-    }
-
-    h1 {
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-
-    .subtitle {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    /* Cards */
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
-      padding: 22px;
-      margin-bottom: 20px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-    }
-
-    .card-title {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .card-title h2 {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--gold-light);
-    }
-
-    .pill {
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: rgba(212, 175, 55, 0.1);
-      color: var(--gold-light);
-      border: 1px solid var(--border-subtle);
-    }
-
-    /* Form Controls */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-    }
-
-    .row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 5px;
-    }
-
-    input {
-      width: 100%;
-      padding: 10px 13px;
-      border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: var(--bg-input);
-      color: var(--text-main);
-      font-size: 13.5px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    input:focus {
-      outline: none;
-      border-color: var(--border-strong);
-      box-shadow: 0 0 0 3px var(--gold-glow);
-    }
-
-    .flex-1 {
-      flex: 1;
-      min-width: 180px;
-    }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 10px 16px;
-      border-radius: 9px;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-    }
-
-    .btn-gold {
-      background: linear-gradient(135deg, #f3d576, #c99a22);
-      color: #09090b;
-      border: none;
-      box-shadow: 0 4px 14px rgba(212, 175, 55, 0.24);
-    }
-
-    .btn-gold:hover {
-      filter: brightness(1.06);
-      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.36);
-    }
-
-    .btn-outline {
-      background: rgba(212, 175, 55, 0.06);
-      color: var(--gold-light);
-      border: 1px solid var(--border-strong);
-    }
-
-    .btn-outline:hover {
-      background: rgba(212, 175, 55, 0.14);
-    }
-
-    .btn-danger {
-      background: var(--danger-bg);
-      color: var(--danger-text);
-      border: 1px solid var(--danger-border);
-      padding: 7px 12px;
-      font-size: 12px;
-    }
-
-    .btn-danger:hover {
-      background: rgba(127, 29, 29, 0.42);
-    }
-
-    /* List */
-    .item-list {
-      list-style: none;
-      margin-top: 14px;
-    }
-
-    .item-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      background: var(--bg-input);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      padding: 12px 15px;
-      border-radius: 10px;
-      margin-bottom: 9px;
-    }
-
-    .item-name {
-      font-weight: 600;
-      color: var(--text-main);
-      font-size: 14px;
-    }
-
-    .item-note {
-      color: var(--text-muted);
-      font-size: 12.5px;
-      margin-left: 8px;
-    }
-
-    /* Script Box */
-    pre {
-      background: #060608;
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      padding: 14px;
-      margin-top: 12px;
-      color: #e5e7eb;
-      font-size: 12px;
-      overflow-x: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .helper {
-      font-size: 12px;
-      color: var(--text-dim);
-      margin-top: 8px;
-    }
-
-    .feedback {
-      font-size: 12.5px;
-      color: var(--gold-light);
-      margin-left: 8px;
-    }
-  </style>
+  <title>Find Name &amp; System IP Hub — MakeJEasy Pro</title>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div class="container">
+  <div class="container-narrow">
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">FN</div>
         <div>
-          <h1>Find Name &amp; Repository Config</h1>
-          <p class="subtitle">Quick name search with persistent GitHub &amp; token settings for future use</p>
+          <h1>Find Name &amp; Live IP Tracker</h1>
+          <p class="subtitle">Persistent GitHub config, resilient <code>aala.bat</code> generator, and live system IP viewer</p>
         </div>
       </div>
       <a class="btn btn-outline" href="index.html">Back to Home</a>
     </header>
 
+    <!-- Live System IP Logs from GitHub history.json -->
+    <section class="card">
+      <div class="card-title">
+        <h2>Live System IP Logs (history.json)</h2>
+        <div class="row" style="margin-bottom: 0;">
+          <span class="pill" id="ipLogCount">0 Logs</span>
+          <button class="btn btn-gold btn-sm" type="button" onclick="fetchIpLogs()">Refresh Live IPs</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Filter by PC name, local IP, public IP, or event..." oninput="renderIpLogs()" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>PC Name</th>
+              <th>Event</th>
+              <th>Local IP</th>
+              <th>Public IP</th>
+            </tr>
+          </thead>
+          <tbody id="ipTableBody">
+            <tr>
+              <td colspan="5" style="color: var(--text-muted);">Loading live logs from GitHub...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Persistent GitHub & Token Configuration -->
     <section class="card">
       <div class="card-title">
         <h2>Saved GitHub &amp; Token Settings</h2>
-        <span class="pill" id="configStatus">Not Saved Yet</span>
+        <span class="pill" id="configStatus">Ready: TanzeelMughal431/makejeasy</span>
       </div>
 
       <div class="grid-2" style="margin-bottom: 12px;">
@@ -306,7 +68,7 @@
         </div>
         <div>
           <label for="ghRepo">Repository Name</label>
-          <input id="ghRepo" type="text" placeholder="Fast-see-name---RE" />
+          <input id="ghRepo" type="text" placeholder="makejeasy" />
         </div>
         <div>
           <label for="ghBranch">Branch</label>
@@ -323,17 +85,18 @@
         <input id="ghToken" type="password" placeholder="github_pat_..." />
       </div>
 
-      <div class="row" style="margin-bottom: 0; align-items: center;">
+      <div class="row">
         <button class="btn btn-gold" type="button" onclick="saveConfig()">Save Settings Permanently</button>
         <button class="btn btn-outline" type="button" onclick="buildBatScript()">Generate Ready BAT</button>
         <button class="btn btn-outline" type="button" onclick="copyBatScript()">Copy BAT</button>
-        <button class="btn btn-danger" type="button" onclick="clearConfig()">Clear Saved Config</button>
+        <button class="btn btn-outline" type="button" onclick="downloadBatScript()">Download aala.bat</button>
+        <button class="btn btn-danger btn-sm" type="button" onclick="resetDefaultConfig()">Reset Defaults</button>
         <span class="feedback" id="configFeedback"></span>
       </div>
 
       <pre id="batPreview">@echo off
-REM Click "Generate Ready BAT" after saving your username, repo, and token.</pre>
-      <p class="helper">Settings stay stored in your browser localStorage across sessions. Save your generated script to <code>C:\script\aala.bat</code> and keep your token private.</p>
+REM Generating resilient aala.bat...</pre>
+      <p class="helper">Place <code>aala.bat</code> inside <code>C:\script\aala.bat</code> on target systems. It waits up to 3 minutes for internet connectivity, retries 5 times on API conflicts, and pushes IP details directly to <code>history.json</code>.</p>
     </section>
 
     <!-- Name Finder & Quick Directory -->
@@ -344,10 +107,10 @@ REM Click "Generate Ready BAT" after saving your username, repo, and token.</pre
       </div>
 
       <div class="row">
-        <input class="flex-1" id="searchBox" type="text" placeholder="Search saved names or notes..." oninput="renderNames()" />
+        <input class="flex-1" id="searchBox" type="search" placeholder="Search saved names or notes..." oninput="renderNames()" />
       </div>
 
-      <div class="row" style="margin-bottom: 0;">
+      <div class="row">
         <input class="flex-1" id="nameInput" type="text" placeholder="Enter name or label..." />
         <input class="flex-1" id="noteInput" type="text" placeholder="Optional note or tag..." />
         <button class="btn btn-gold" type="button" onclick="addName()">Add Entry</button>
@@ -358,10 +121,19 @@ REM Click "Generate Ready BAT" after saving your username, repo, and token.</pre
   </div>
 
   <script>
-    const CONFIG_KEY = "workspace_github_config_v1";
-    const NAMES_KEY = "workspace_findname_entries_v1";
+    const CONFIG_KEY = "makejeasy_github_config_v2";
+    const NAMES_KEY = "makejeasy_findname_entries_v2";
+
+    const DEFAULT_CONFIG = {
+      owner: "TanzeelMughal431",
+      repo: "makejeasy",
+      branch: "main",
+      filePath: "history.json",
+      token: ""
+    };
 
     let entries = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
+    let ipLogs = [];
 
     function escapeHtml(val) {
       return String(val ?? "")
@@ -376,7 +148,7 @@ REM Click "Generate Ready BAT" after saving your username, repo, and token.</pre
       el.textContent = msg;
       if (msg) {
         clearTimeout(setFeedback._t);
-        setFeedback._t = setTimeout(() => { el.textContent = ""; }, 3000);
+        setFeedback._t = setTimeout(() => { el.textContent = ""; }, 3500);
       }
     }
 
@@ -384,26 +156,34 @@ REM Click "Generate Ready BAT" after saving your username, repo, and token.</pre
       const badge = document.getElementById("configStatus");
       if (cfg && cfg.owner && cfg.repo && cfg.token) {
         badge.textContent = `Saved: ${cfg.owner}/${cfg.repo}`;
-      } else if (cfg && (cfg.owner || cfg.repo)) {
-        badge.textContent = "Partial Config Saved";
+      } else if (cfg && cfg.owner && cfg.repo) {
+        badge.textContent = `Repo Set: ${cfg.owner}/${cfg.repo} (Add Token)`;
       } else {
         badge.textContent = "Not Saved Yet";
       }
     }
 
     function loadConfig() {
-      const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || "null");
-      if (saved) {
-        document.getElementById("ghOwner").value = saved.owner || "";
-        document.getElementById("ghRepo").value = saved.repo || "";
-        document.getElementById("ghBranch").value = saved.branch || "main";
-        document.getElementById("ghFilePath").value = saved.filePath || "history.json";
-        document.getElementById("ghToken").value = saved.token || "";
-        updateConfigBadge(saved);
-        if (saved.owner && saved.repo && saved.token) {
-          buildBatScript(false);
-        }
+      const raw = localStorage.getItem(CONFIG_KEY);
+      let cfg = { ...DEFAULT_CONFIG };
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            cfg = { ...DEFAULT_CONFIG, ...parsed };
+          }
+        } catch (_) {}
+      } else {
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
       }
+
+      document.getElementById("ghOwner").value = cfg.owner || "";
+      document.getElementById("ghRepo").value = cfg.repo || "";
+      document.getElementById("ghBranch").value = cfg.branch || "main";
+      document.getElementById("ghFilePath").value = cfg.filePath || "history.json";
+      document.getElementById("ghToken").value = cfg.token || "";
+      updateConfigBadge(cfg);
+      buildBatScript(false);
     }
 
     function getCurrentConfig() {
@@ -420,135 +200,29 @@ REM Click "Generate Ready BAT" after saving your username, repo, and token.</pre
       const cfg = getCurrentConfig();
       localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
       updateConfigBadge(cfg);
-      setFeedback("Configuration saved in browser.");
-      if (cfg.owner && cfg.repo && cfg.token) {
-        buildBatScript(false);
-      }
+      buildBatScript(false);
+      setFeedback("Configuration saved permanently in browser.");
+      fetchIpLogs();
     }
 
-    function clearConfig() {
-      localStorage.removeItem(CONFIG_KEY);
-      document.getElementById("ghOwner").value = "";
-      document.getElementById("ghRepo").value = "";
-      document.getElementById("ghBranch").value = "main";
-      document.getElementById("ghFilePath").value = "history.json";
-      document.getElementById("ghToken").value = "";
-      document.getElementById("batPreview").textContent =
-        '@echo off\nREM Saved configuration cleared.';
-      updateConfigBadge(null);
-      setFeedback("Saved configuration cleared.");
+    function resetDefaultConfig() {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(DEFAULT_CONFIG));
+      loadConfig();
+      setFeedback("Reset to default TanzeelMughal431/makejeasy settings.");
     }
 
     function buildBatScript(notify = true) {
       const cfg = getCurrentConfig();
-      if (!cfg.owner || !cfg.repo || !cfg.token) {
-        if (notify) setFeedback("Enter Username, Repository Name, and Token first.");
-        return;
-      }
+      const tokenVal = cfg.token || "PASTE_YOUR_FINE_GRAINED_TOKEN_HERE";
 
       const script = `@echo off
-timeout /t 15 /nobreak >nul
-
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$owner = '${cfg.owner}';" ^
-  "$repo  = '${cfg.repo}';" ^
-  "$branch = '${cfg.branch}';" ^
-  "$token = '${cfg.token}';" ^
-  "$path  = '${cfg.filePath}';" ^
-  "$cache = '$env:ProgramData\\IpHistory\\last_ip.txt';" ^
+powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$owner  = '${cfg.owner || "TanzeelMughal431"}';" ^
+  "$repo   = '${cfg.repo || "makejeasy"}';" ^
+  "$branch = '${cfg.branch || "main"}';" ^
+  "$token  = '${tokenVal}';" ^
+  "$path   = '${cfg.filePath || "history.json"}';" ^
+  "$appData = [Environment]::GetFolderPath('CommonApplicationData');" ^
+  "$cache  = Join-Path$appData 'IpHistory\\last_ip.txt';" ^
   "New-Item -ItemType Directory -Path (Split-Path $cache) -Force | Out-Null;" ^
-  "$pc = $env:COMPUTERNAME;" ^
-  "$loc = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress;" ^
-  "if (-not $loc) { $loc = 'N/A' };" ^
-  "try { $pub = (Invoke-RestMethod -Uri 'https://api.ipify.org' -TimeoutSec 8).Trim() } catch { $pub = 'N/A' };" ^
-  "$key = '$loc|$pub';" ^
-  "$prev = if (Test-Path $cache) { (Get-Content $cache -Raw).Trim() } else { '' };" ^
-  "$ev = if (-not $prev) { 'First Boot' } elseif ($key -ne $prev) { 'Boot / IP Changed' } else { 'Boot / Restart' };" ^
-  "$now = Get-Date -Format 'yyyy-MM-dd HH:mm:ss';" ^
-  "$headers = @{ Authorization = 'Bearer ' + $token; Accept = 'application/vnd.github+json' };" ^
-  "$apiUrl = 'https://api.github.com/repos/' + $owner + '/' + $repo + '/contents/' + $path;" ^
-  "for ($try = 1; $try -le 3; $try++) {" ^
-  "  try {" ^
-  "    $sha = $null; $entries = @();" ^
-  "    try { $existing = Invoke-RestMethod -Uri ($apiUrl + '?ref=' + $branch) -Headers $headers -TimeoutSec 12; $sha = $existing.sha; $decoded = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(($existing.content -replace '\\s',''))); $entries = @($decoded | ConvertFrom-Json) } catch {};" ^
-  "    $newItem = [PSCustomObject]@{ time=$now; pcName=$pc; event=$ev; localIp=$loc; publicIp=$pub };" ^
-  "    $entries = @($entries) + $newItem;" ^
-  "    $jsonText = ($entries | ConvertTo-Json -Depth 4);" ^
-  "    $b64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonText));" ^
-  "    $body = @{ message=('Update IP ' + $pc + ' ' + $now); content=$b64; branch=$branch }; if ($sha) { $body.sha = $sha };" ^
-  "    Invoke-RestMethod -Uri $apiUrl -Method Put -Headers $headers -Body ($body | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 15 | Out-Null;" ^
-  "    Set-Content -Path $cache -Value $key -NoNewline;" ^
-  "    break" ^
-  "  } catch { Start-Sleep -Seconds 3 }" ^
-  "}"`;
-
-      document.getElementById("batPreview").textContent = script;
-      if (notify) setFeedback("BAT script generated.");
-    }
-
-    function copyBatScript() {
-      const text = document.getElementById("batPreview").textContent;
-      navigator.clipboard?.writeText(text).then(() => {
-        setFeedback("BAT script copied to clipboard.");
-      }).catch(() => {
-        setFeedback("Copy failed — select and copy manually.");
-      });
-    }
-
-    function saveNames() {
-      localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
-    }
-
-    function addName() {
-      const nameEl = document.getElementById("nameInput");
-      const noteEl = document.getElementById("noteInput");
-      const name = nameEl.value.trim();
-      const note = noteEl.value.trim();
-      if (!name) return;
-
-      entries.unshift({ id: Date.now(), name, note });
-      saveNames();
-      nameEl.value = "";
-      noteEl.value = "";
-      renderNames();
-    }
-
-    function deleteName(id) {
-      entries = entries.filter(item => item.id !== id);
-      saveNames();
-      renderNames();
-    }
-
-    function renderNames() {
-      const query = document.getElementById("searchBox").value.trim().toLowerCase();
-      const listEl = document.getElementById("nameList");
-      const countEl = document.getElementById("itemCount");
-
-      const filtered = entries.filter(item =>
-        item.name.toLowerCase().includes(query) ||
-        (item.note || "").toLowerCase().includes(query)
-      );
-
-      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Entry" : "Entries"}`;
-
-      if (!filtered.length) {
-        listEl.innerHTML = `<li class="item-row" style="color:var(--text-muted);">No matching entries found.</li>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(item => `
-        <li class="item-row">
-          <div>
-            <span class="item-name">${escapeHtml(item.name)}</span>
-            ${item.note ? `<span class="item-note">— ${escapeHtml(item.note)}</span>` : ""}
-          </div>
-          <button class="btn btn-danger" type="button" onclick="deleteName(${item.id})">Delete</button>
-        </li>
-      `).join("");
-    }
-
-    loadConfig();
-    renderNames();
-  </script>
-</body>
-</html>
+  "$pub =$
