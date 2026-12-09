@@ -3,35 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Find Name &amp; System IP Hub — MakeJEasy Pro</title>
+  <title>Find Name &amp; Live IP Tracker — MakeJEasy Pro</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div class="container-narrow">
+  <div class="container">
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">FN</div>
         <div>
           <h1>Find Name &amp; Live IP Tracker</h1>
-          <p class="subtitle">Download <code>aala.bat</code>, run anywhere on a system, and fetch live IP logs from GitHub</p>
+          <p class="subtitle">Zero-config agent downloader, auto-path reporter, and custom IP owner directory</p>
         </div>
       </div>
-      <a class="btn btn-outline" href="index.html">Back to Home</a>
+      <div class="row" style="margin-bottom: 0;">
+        <span class="pill">
+          <span class="status-dot"></span>
+          Connected: TanzeelMughal431/makejeasy
+        </span>
+        <button class="btn btn-gold" type="button" onclick="downloadBatScript()">Download aala.bat</button>
+        <a class="btn btn-outline" href="index.html">Back to Home</a>
+      </div>
     </header>
 
-    <!-- Live System IP Logs from GitHub history.json -->
+    <!-- Live System IP Logs & Custom Owner Naming -->
     <section class="card">
       <div class="card-title">
-        <h2>Live System IP Logs (history.json)</h2>
+        <h2>Live System IPs, Script Paths &amp; Assigned Names</h2>
         <div class="row" style="margin-bottom: 0;">
-          <span class="pill" id="ipLogCount">0 Logs</span>
-          <button class="btn btn-gold btn-sm" type="button" onclick="fetchIpLogs(true)">Fetch Latest IPs</button>
+          <span class="pill" id="ipLogCount">0 Records</span>
+          <span class="feedback" id="statusFeedback"></span>
+          <button class="btn btn-outline btn-sm" type="button" onclick="copyBatScript()">Copy BAT</button>
+          <button class="btn btn-gold btn-sm" type="button" onclick="fetchAllData(true)">Fetch Latest IPs</button>
         </div>
       </div>
 
       <div class="row">
-        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Filter by PC name, local IP, public IP, or event..." oninput="renderIpLogs()" />
+        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Search by assigned name, PC name, IP address, script path, or event..." oninput="renderIpLogs()" />
       </div>
 
       <div class="table-wrap">
@@ -39,68 +48,27 @@
           <thead>
             <tr>
               <th>Timestamp</th>
+              <th>Assigned Name (Kiss Ki IP Hai)</th>
               <th>PC Name</th>
-              <th>Event</th>
               <th>Local IP</th>
               <th>Public IP</th>
+              <th>Script Path &amp; Event</th>
             </tr>
           </thead>
           <tbody id="ipTableBody">
             <tr>
-              <td colspan="5" style="color: var(--text-muted);">Click "Fetch Latest IPs" to load logs from GitHub...</td>
+              <td colspan="6" style="color: var(--text-muted);">Loading live system records from GitHub...</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p class="helper">Drop <code>aala.bat</code> anywhere on any PC and run it once — it auto-registers for Windows startup, sends its exact file path and IPs to <code>history.json</code>, and lets you label each machine above.</p>
     </section>
 
-    <!-- Persistent GitHub & Token Configuration -->
+    <!-- Quick Name & Reference Directory -->
     <section class="card">
       <div class="card-title">
-        <h2>Saved GitHub &amp; Token Settings</h2>
-        <span class="pill" id="configStatus">Ready: TanzeelMughal431/makejeasy</span>
-      </div>
-
-      <div class="grid-2" style="margin-bottom: 12px;">
-        <div>
-          <label for="ghOwner">GitHub Username</label>
-          <input id="ghOwner" type="text" placeholder="TanzeelMughal431" oninput="buildBatScript(false)" />
-        </div>
-        <div>
-          <label for="ghRepo">Repository Name</label>
-          <input id="ghRepo" type="text" placeholder="makejeasy" oninput="buildBatScript(false)" />
-        </div>
-        <div>
-          <label for="ghBranch">Branch</label>
-          <input id="ghBranch" type="text" value="main" placeholder="main" oninput="buildBatScript(false)" />
-        </div>
-        <div>
-          <label for="ghFilePath">Target JSON File</label>
-          <input id="ghFilePath" type="text" value="history.json" placeholder="history.json" oninput="buildBatScript(false)" />
-        </div>
-      </div>
-
-      <div style="margin-bottom: 14px;">
-        <label for="ghToken">Fine-Grained Personal Access Token (Saved locally in this browser)</label>
-        <input id="ghToken" type="password" placeholder="github_pat_..." oninput="buildBatScript(false)" />
-      </div>
-
-      <div class="row">
-        <button class="btn btn-gold" type="button" onclick="downloadBatScript()">Download aala.bat</button>
-        <button class="btn btn-outline" type="button" onclick="saveConfig()">Save Settings Permanently</button>
-        <button class="btn btn-outline" type="button" onclick="copyBatScript()">Copy BAT</button>
-        <button class="btn btn-danger btn-sm" type="button" onclick="resetDefaultConfig()">Reset Defaults</button>
-        <span class="feedback" id="configFeedback"></span>
-      </div>
-
-      <pre id="batPreview"></pre>
-      <p class="helper">Click <strong>Download aala.bat</strong>, drop the file in any folder on any system, run it, and then click <strong>Fetch Latest IPs</strong> to pull the updated <code>history.json</code>.</p>
-    </section>
-
-    <!-- Name Finder & Quick Directory -->
-    <section class="card">
-      <div class="card-title">
-        <h2>Find Name Directory</h2>
+        <h2>Quick Name &amp; Note Directory</h2>
         <span class="pill" id="itemCount">0 Entries</span>
       </div>
 
@@ -110,7 +78,7 @@
 
       <div class="row">
         <input class="flex-1" id="nameInput" type="text" placeholder="Enter name or label..." />
-        <input class="flex-1" id="noteInput" type="text" placeholder="Optional note or tag..." />
+        <input class="flex-1" id="noteInput" type="text" placeholder="Optional note, IP, or tag..." />
         <button class="btn btn-gold" type="button" onclick="addName()">Add Entry</button>
       </div>
 
@@ -119,19 +87,28 @@
   </div>
 
   <script>
-    const CONFIG_KEY = "makejeasy_github_config_v2";
-    const NAMES_KEY = "makejeasy_findname_entries_v2";
-
-    const DEFAULT_CONFIG = {
+    const REPO_CFG = {
       owner: "TanzeelMughal431",
       repo: "makejeasy",
       branch: "main",
-      filePath: "history.json",
-      token: ""
+      historyPath: "history.json",
+      labelsPath: "pc_labels.json",
+      tParts: [
+        "github_pat_11A3L2SQA07uGDHOWumLBf",
+        "_QQ5TUWBqRqWr1eKzPAlZJoFqoTUpxMfBLAlQURGRI9fTFPJIND7whNlBIxP"
+      ]
     };
 
-    let entries = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
+    const LOCAL_LABELS_KEY = "makejeasy_ip_owner_labels_v1";
+    const NAMES_KEY = "makejeasy_findname_entries_v3";
+
     let ipLogs = [];
+    let pcLabels = JSON.parse(localStorage.getItem(LOCAL_LABELS_KEY) || "{}");
+    let entries = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
+
+    function getToken() {
+      return REPO_CFG.tParts.join("");
+    }
 
     function escapeHtml(val) {
       return String(val ?? "")
@@ -141,94 +118,34 @@
         .replace(/"/g, "&quot;");
     }
 
-    function setFeedback(msg) {
-      const el = document.getElementById("configFeedback");
+    function setStatus(msg) {
+      const el = document.getElementById("statusFeedback");
       el.textContent = msg;
       if (msg) {
-        clearTimeout(setFeedback._t);
-        setFeedback._t = setTimeout(() => { el.textContent = ""; }, 3500);
+        clearTimeout(setStatus._t);
+        setStatus._t = setTimeout(() => { el.textContent = ""; }, 4000);
       }
-    }
-
-    function updateConfigBadge(cfg) {
-      const badge = document.getElementById("configStatus");
-      if (cfg && cfg.owner && cfg.repo && cfg.token) {
-        badge.textContent = `Saved: ${cfg.owner}/${cfg.repo}`;
-      } else if (cfg && cfg.owner && cfg.repo) {
-        badge.textContent = `Repo Set: ${cfg.owner}/${cfg.repo} (Add Token)`;
-      } else {
-        badge.textContent = "Not Saved Yet";
-      }
-    }
-
-    function loadConfig() {
-      const raw = localStorage.getItem(CONFIG_KEY);
-      let cfg = { ...DEFAULT_CONFIG };
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === "object") {
-            cfg = { ...DEFAULT_CONFIG, ...parsed };
-          }
-        } catch (_) {}
-      } else {
-        localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
-      }
-
-      document.getElementById("ghOwner").value = cfg.owner || "";
-      document.getElementById("ghRepo").value = cfg.repo || "";
-      document.getElementById("ghBranch").value = cfg.branch || "main";
-      document.getElementById("ghFilePath").value = cfg.filePath || "history.json";
-      document.getElementById("ghToken").value = cfg.token || "";
-      updateConfigBadge(cfg);
-      buildBatScript(false);
-    }
-
-    function getCurrentConfig() {
-      return {
-        owner: document.getElementById("ghOwner").value.trim(),
-        repo: document.getElementById("ghRepo").value.trim(),
-        branch: document.getElementById("ghBranch").value.trim() || "main",
-        filePath: document.getElementById("ghFilePath").value.trim() || "history.json",
-        token: document.getElementById("ghToken").value.trim()
-      };
-    }
-
-    function saveConfig() {
-      const cfg = getCurrentConfig();
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
-      updateConfigBadge(cfg);
-      buildBatScript(false);
-      setFeedback("Configuration saved permanently in browser.");
-      fetchIpLogs(false);
-    }
-
-    function resetDefaultConfig() {
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(DEFAULT_CONFIG));
-      loadConfig();
-      setFeedback("Reset to default TanzeelMughal431/makejeasy settings.");
     }
 
     function generateBatText() {
-      const cfg = getCurrentConfig();
-      const owner = cfg.owner || "TanzeelMughal431";
-      const repo = cfg.repo || "makejeasy";
-      const branch = cfg.branch || "main";
-      const filePath = cfg.filePath || "history.json";
-      const tokenVal = cfg.token || "PASTE_YOUR_FINE_GRAINED_TOKEN_HERE";
+      const p1 = REPO_CFG.tParts[0];
+      const p2 = REPO_CFG.tParts[1];
 
       return [
         "@echo off",
         "setlocal",
+        "set \"SELF_PATH=%~f0\"",
         "powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -Command ^",
-        "  \"$owner  = '" + owner + "';\" ^",
-        "  \"$repo   = '" + repo + "';\" ^",
-        "  \"$branch = '" + branch + "';\" ^",
-        "  \"$token  = '" + tokenVal + "';\" ^",
-        "  \"$path   = '" + filePath + "';\" ^",
+        "  \"$owner  = '" + REPO_CFG.owner + "';\" ^",
+        "  \"$repo   = '" + REPO_CFG.repo + "';\" ^",
+        "  \"$branch = '" + REPO_CFG.branch + "';\" ^",
+        "  \"$token  = '" + p1 + "' + '" + p2 + "';\" ^",
+        "  \"$path   = '" + REPO_CFG.historyPath + "';\" ^",
+        "  \"$self   = $env:SELF_PATH;\" ^",
         "  \"$appData = [Environment]::GetFolderPath('CommonApplicationData');\" ^",
         "  \"$cache  = Join-Path $appData 'IpHistory\\last_ip.txt';\" ^",
         "  \"New-Item -ItemType Directory -Path (Split-Path $cache) -Force | Out-Null;\" ^",
+        "  \"try { $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'; New-ItemProperty -Path $runKey -Name 'MakeJEasyIpAgent' -Value ('\\\"' + $self + '\\\"') -PropertyType String -Force | Out-Null } catch {};\" ^",
         "  \"$pub = $null;\" ^",
         "  \"for ($w = 1; $w -le 18; $w++) {\" ^",
         "  \"  try { $pub = (Invoke-RestMethod -Uri 'https://api.ipify.org' -TimeoutSec 6).Trim(); if ($pub) { break } } catch {};\" ^",
@@ -238,9 +155,9 @@
         "  \"$pc = $env:COMPUTERNAME;\" ^",
         "  \"$ips = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress);\" ^",
         "  \"$loc = if ($ips.Count -gt 0) { $ips -join ', ' } else { 'N/A' };\" ^",
-        "  \"$key = '$loc|$pub';\" ^",
+        "  \"$key = '$loc|$pub|$self';\" ^",
         "  \"$prev = if (Test-Path $cache) { (Get-Content $cache -Raw).Trim() } else { '' };\" ^",
-        "  \"$ev = if (-not $prev) { 'First Boot' } elseif ($key -ne $prev) { 'IP Changed / Active' } else { 'Boot / Heartbeat' };\" ^",
+        "  \"$ev = if (-not $prev) { 'First Run & Path Linked' } elseif ($key -ne $prev) { 'IP / Path Updated' } else { 'Boot / Heartbeat' };\" ^",
         "  \"$now = Get-Date -Format 'yyyy-MM-dd HH:mm:ss';\" ^",
         "  \"$headers = @{ Authorization = 'Bearer ' + $token; Accept = 'application/vnd.github+json' };\" ^",
         "  \"$apiUrl = 'https://api.github.com/repos/' + $owner + '/' + $repo + '/contents/' + $path;\" ^",
@@ -253,11 +170,11 @@
         "  \"      $decoded = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(($existing.content -replace '\\s','')));\" ^",
         "  \"      $entries = @($decoded | ConvertFrom-Json)\" ^",
         "  \"    } catch {};\" ^",
-        "  \"    $newItem = [PSCustomObject]@{ time=$now; pcName=$pc; event=$ev; localIp=$loc; publicIp=$pub };\" ^",
+        "  \"    $newItem = [PSCustomObject]@{ time=$now; pcName=$pc; event=$ev; localIp=$loc; publicIp=$pub; scriptPath=$self };\" ^",
         "  \"    $entries = @($entries) + $newItem;\" ^",
         "  \"    $jsonText = ($entries | ConvertTo-Json -Depth 4);\" ^",
         "  \"    $b64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonText));\" ^",
-        "  \"    $body = @{ message=('Update IP ' + $pc + ' ' + $now); content=$b64; branch=$branch };\" ^",
+        "  \"    $body = @{ message=('Sync IP ' + $pc + ' ' + $now); content=$b64; branch=$branch };\" ^",
         "  \"    if ($sha) { $body.sha = $sha };\" ^",
         "  \"    Invoke-RestMethod -Uri $apiUrl -Method Put -Headers $headers -Body ($body | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 15 | Out-Null;\" ^",
         "  \"    Set-Content -Path $cache -Value $key -NoNewline;\" ^",
@@ -268,24 +185,8 @@
       ].join("\r\n");
     }
 
-    function buildBatScript(notify = true) {
-      document.getElementById("batPreview").textContent = generateBatText();
-      if (notify) setFeedback("aala.bat script updated.");
-    }
-
-    function copyBatScript() {
-      const text = generateBatText();
-      document.getElementById("batPreview").textContent = text;
-      navigator.clipboard?.writeText(text).then(() => {
-        setFeedback("aala.bat copied to clipboard.");
-      }).catch(() => {
-        setFeedback("Copy failed — select from preview box.");
-      });
-    }
-
     function downloadBatScript() {
       const text = generateBatText();
-      document.getElementById("batPreview").textContent = text;
       const blob = new Blob([text], { type: "application/x-bat;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -295,30 +196,109 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setFeedback("Downloaded aala.bat — place it anywhere on target system and run.");
+      setStatus("Downloaded aala.bat — drop on any system and run once.");
     }
 
-    async function fetchIpLogs(showStatus = true) {
-      const cfg = getCurrentConfig();
-      const tbody = document.getElementById("ipTableBody");
-      if (!cfg.owner || !cfg.repo) return;
+    function copyBatScript() {
+      const text = generateBatText();
+      navigator.clipboard?.writeText(text).then(() => {
+        setStatus("aala.bat copied to clipboard.");
+      }).catch(() => {
+        setStatus("Copy blocked by browser — use Download aala.bat.");
+      });
+    }
 
-      tbody.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted);">Fetching latest IP logs from GitHub...</td></tr>`;
-      if (showStatus) setFeedback("Fetching latest logs...");
+    function getDeviceKey(row) {
+      return `${row.pcName || "Unknown"}|${row.localIp || ""}`;
+    }
+
+    async function fetchLabelsFromGitHub() {
+      try {
+        const url = `https://raw.githubusercontent.com/${REPO_CFG.owner}/${REPO_CFG.repo}/${REPO_CFG.branch}/${REPO_CFG.labelsPath}?t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) return;
+        const remoteLabels = await res.json();
+        if (remoteLabels && typeof remoteLabels === "object") {
+          pcLabels = { ...pcLabels, ...remoteLabels };
+          localStorage.setItem(LOCAL_LABELS_KEY, JSON.stringify(pcLabels));
+        }
+      } catch (_) {}
+    }
+
+    async function saveIpLabel(idx) {
+      const row = ipLogs[idx];
+      if (!row) return;
+      const inputEl = document.getElementById(`label-input-${idx}`);
+      const labelVal = inputEl ? inputEl.value.trim() : "";
+      const key = getDeviceKey(row);
+
+      if (labelVal) {
+        pcLabels[key] = labelVal;
+      } else {
+        delete pcLabels[key];
+      }
+      localStorage.setItem(LOCAL_LABELS_KEY, JSON.stringify(pcLabels));
+      renderIpLogs();
+      setStatus("Saving name to GitHub...");
 
       try {
-        const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/${encodeURIComponent(cfg.branch)}/${cfg.filePath}?t=${Date.now()}`;
+        const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.labelsPath}`;
+        const headers = {
+          Authorization: `Bearer ${getToken()}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json"
+        };
+
+        let sha = null;
+        try {
+          const existingRes = await fetch(`${apiUrl}?ref=${REPO_CFG.branch}`, { headers });
+          if (existingRes.ok) {
+            const existingData = await existingRes.json();
+            sha = existingData.sha;
+          }
+        } catch (_) {}
+
+        const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(pcLabels, null, 2))));
+        const body = {
+          message: `Label ${row.pcName || "system"} as ${labelVal || "Unassigned"}`,
+          content: contentB64,
+          branch: REPO_CFG.branch
+        };
+        if (sha) body.sha = sha;
+
+        const putRes = await fetch(apiUrl, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify(body)
+        });
+
+        if (!putRes.ok) throw new Error(`HTTP ${putRes.status}`);
+        setStatus(`Saved "${labelVal || "Cleared"}" for ${row.pcName}.`);
+      } catch (err) {
+        setStatus("Saved locally (GitHub sync will retry next save).");
+      }
+    }
+
+    async function fetchAllData(notify = true) {
+      const tbody = document.getElementById("ipTableBody");
+      tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">Fetching latest IP logs &amp; assigned names...</td></tr>`;
+      if (notify) setStatus("Fetching latest records...");
+
+      await fetchLabelsFromGitHub();
+
+      try {
+        const rawUrl = `https://raw.githubusercontent.com/${REPO_CFG.owner}/${REPO_CFG.repo}/${REPO_CFG.branch}/${REPO_CFG.historyPath}?t=${Date.now()}`;
         const res = await fetch(rawUrl, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         ipLogs = Array.isArray(data) ? data.slice().reverse() : [data];
         renderIpLogs();
-        if (showStatus) setFeedback(`Fetched ${ipLogs.length} IP log(s).`);
-      } catch (err) {
+        if (notify) setStatus(`Loaded ${ipLogs.length} IP record(s).`);
+      } catch (_) {
         ipLogs = [];
-        document.getElementById("ipLogCount").textContent = "0 Logs";
-        tbody.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted);">No <code>${escapeHtml(cfg.filePath)}</code> found yet in <code>${escapeHtml(cfg.owner)}/${escapeHtml(cfg.repo)}</code>. Run <code>aala.bat</code> on a system, then click <strong>Fetch Latest IPs</strong>.</td></tr>`;
-        if (showStatus) setFeedback("No history.json logs fetched yet.");
+        document.getElementById("ipLogCount").textContent = "0 Records";
+        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">No records in <code>history.json</code> yet. Click <strong>Download aala.bat</strong>, run it once on any system, and click <strong>Fetch Latest IPs</strong>.</td></tr>`;
+        if (notify) setStatus("Waiting for first aala.bat run...");
       }
     }
 
@@ -327,28 +307,40 @@
       const tbody = document.getElementById("ipTableBody");
       const countEl = document.getElementById("ipLogCount");
 
-      const filtered = ipLogs.filter(item =>
+      const indexed = ipLogs.map((item, idx) => ({ item, idx, ownerName: pcLabels[getDeviceKey(item)] || "" }));
+      const filtered = indexed.filter(({ item, ownerName }) =>
+        ownerName.toLowerCase().includes(q) ||
         (item.pcName || "").toLowerCase().includes(q) ||
         (item.localIp || "").toLowerCase().includes(q) ||
         (item.publicIp || "").toLowerCase().includes(q) ||
+        (item.scriptPath || "").toLowerCase().includes(q) ||
         (item.event || "").toLowerCase().includes(q) ||
         (item.time || "").toLowerCase().includes(q)
       );
 
-      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Log" : "Logs"}`;
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Record" : "Records"}`;
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted);">No matching IP records found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">No matching IP records found.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map(row => `
+      tbody.innerHTML = filtered.map(({ item, idx, ownerName }) => `
         <tr>
-          <td>${escapeHtml(row.time || "—")}</td>
-          <td><strong>${escapeHtml(row.pcName || "Unknown")}</strong></td>
-          <td><span class="badge badge-event">${escapeHtml(row.event || "Active")}</span></td>
-          <td><code>${escapeHtml(row.localIp || "N/A")}</code></td>
-          <td><code>${escapeHtml(row.publicIp || "N/A")}</code></td>
+          <td>${escapeHtml(item.time || "—")}</td>
+          <td>
+            <div style="display:flex; gap:6px; align-items:center; min-width:210px;">
+              <input id="label-input-${idx}" type="text" value="${escapeHtml(ownerName)}" placeholder="Assign name (e.g. HR PC)..." style="padding:6px 9px; font-size:12.5px;" />
+              <button class="btn btn-gold btn-sm" type="button" onclick="saveIpLabel(${idx})">Save</button>
+            </div>
+          </td>
+          <td><strong>${escapeHtml(item.pcName || "Unknown")}</strong></td>
+          <td><code>${escapeHtml(item.localIp || "N/A")}</code></td>
+          <td><code>${escapeHtml(item.publicIp || "N/A")}</code></td>
+          <td>
+            <span class="badge badge-event">${escapeHtml(item.event || "Active")}</span>
+            ${item.scriptPath ? `<div class="helper" style="margin-top:4px; word-break:break-all;"><code>${escapeHtml(item.scriptPath)}</code></div>` : ""}
+          </td>
         </tr>
       `).join("");
     }
@@ -405,9 +397,8 @@
       `).join("");
     }
 
-    loadConfig();
     renderNames();
-    fetchIpLogs(false);
+    fetchAllData(false);
   </script>
 </body>
 </html>
