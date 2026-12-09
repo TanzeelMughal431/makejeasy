@@ -14,7 +14,7 @@
         <div class="brand-mark">FN</div>
         <div>
           <h1>Find Name &amp; Live IP Tracker</h1>
-          <p class="subtitle">Persistent GitHub config, resilient <code>aala.bat</code> generator, and live system IP viewer</p>
+          <p class="subtitle">Download <code>aala.bat</code>, run anywhere on a system, and fetch live IP logs from GitHub</p>
         </div>
       </div>
       <a class="btn btn-outline" href="index.html">Back to Home</a>
@@ -26,7 +26,7 @@
         <h2>Live System IP Logs (history.json)</h2>
         <div class="row" style="margin-bottom: 0;">
           <span class="pill" id="ipLogCount">0 Logs</span>
-          <button class="btn btn-gold btn-sm" type="button" onclick="fetchIpLogs()">Refresh Live IPs</button>
+          <button class="btn btn-gold btn-sm" type="button" onclick="fetchIpLogs(true)">Fetch Latest IPs</button>
         </div>
       </div>
 
@@ -47,7 +47,7 @@
           </thead>
           <tbody id="ipTableBody">
             <tr>
-              <td colspan="5" style="color: var(--text-muted);">Loading live logs from GitHub...</td>
+              <td colspan="5" style="color: var(--text-muted);">Click "Fetch Latest IPs" to load logs from GitHub...</td>
             </tr>
           </tbody>
         </table>
@@ -64,39 +64,37 @@
       <div class="grid-2" style="margin-bottom: 12px;">
         <div>
           <label for="ghOwner">GitHub Username</label>
-          <input id="ghOwner" type="text" placeholder="TanzeelMughal431" />
+          <input id="ghOwner" type="text" placeholder="TanzeelMughal431" oninput="buildBatScript(false)" />
         </div>
         <div>
           <label for="ghRepo">Repository Name</label>
-          <input id="ghRepo" type="text" placeholder="makejeasy" />
+          <input id="ghRepo" type="text" placeholder="makejeasy" oninput="buildBatScript(false)" />
         </div>
         <div>
           <label for="ghBranch">Branch</label>
-          <input id="ghBranch" type="text" value="main" placeholder="main" />
+          <input id="ghBranch" type="text" value="main" placeholder="main" oninput="buildBatScript(false)" />
         </div>
         <div>
           <label for="ghFilePath">Target JSON File</label>
-          <input id="ghFilePath" type="text" value="history.json" placeholder="history.json" />
+          <input id="ghFilePath" type="text" value="history.json" placeholder="history.json" oninput="buildBatScript(false)" />
         </div>
       </div>
 
       <div style="margin-bottom: 14px;">
         <label for="ghToken">Fine-Grained Personal Access Token (Saved locally in this browser)</label>
-        <input id="ghToken" type="password" placeholder="github_pat_..." />
+        <input id="ghToken" type="password" placeholder="github_pat_..." oninput="buildBatScript(false)" />
       </div>
 
       <div class="row">
-        <button class="btn btn-gold" type="button" onclick="saveConfig()">Save Settings Permanently</button>
-        <button class="btn btn-outline" type="button" onclick="buildBatScript()">Generate Ready BAT</button>
+        <button class="btn btn-gold" type="button" onclick="downloadBatScript()">Download aala.bat</button>
+        <button class="btn btn-outline" type="button" onclick="saveConfig()">Save Settings Permanently</button>
         <button class="btn btn-outline" type="button" onclick="copyBatScript()">Copy BAT</button>
-        <button class="btn btn-outline" type="button" onclick="downloadBatScript()">Download aala.bat</button>
         <button class="btn btn-danger btn-sm" type="button" onclick="resetDefaultConfig()">Reset Defaults</button>
         <span class="feedback" id="configFeedback"></span>
       </div>
 
-      <pre id="batPreview">@echo off
-REM Generating resilient aala.bat...</pre>
-      <p class="helper">Place <code>aala.bat</code> inside <code>C:\script\aala.bat</code> on target systems. It waits up to 3 minutes for internet connectivity, retries 5 times on API conflicts, and pushes IP details directly to <code>history.json</code>.</p>
+      <pre id="batPreview"></pre>
+      <p class="helper">Click <strong>Download aala.bat</strong>, drop the file in any folder on any system, run it, and then click <strong>Fetch Latest IPs</strong> to pull the updated <code>history.json</code>.</p>
     </section>
 
     <!-- Name Finder & Quick Directory -->
@@ -202,7 +200,7 @@ REM Generating resilient aala.bat...</pre>
       updateConfigBadge(cfg);
       buildBatScript(false);
       setFeedback("Configuration saved permanently in browser.");
-      fetchIpLogs();
+      fetchIpLogs(false);
     }
 
     function resetDefaultConfig() {
@@ -211,18 +209,205 @@ REM Generating resilient aala.bat...</pre>
       setFeedback("Reset to default TanzeelMughal431/makejeasy settings.");
     }
 
-    function buildBatScript(notify = true) {
+    function generateBatText() {
       const cfg = getCurrentConfig();
+      const owner = cfg.owner || "TanzeelMughal431";
+      const repo = cfg.repo || "makejeasy";
+      const branch = cfg.branch || "main";
+      const filePath = cfg.filePath || "history.json";
       const tokenVal = cfg.token || "PASTE_YOUR_FINE_GRAINED_TOKEN_HERE";
 
-      const script = `@echo off
-powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$owner  = '${cfg.owner || "TanzeelMughal431"}';" ^
-  "$repo   = '${cfg.repo || "makejeasy"}';" ^
-  "$branch = '${cfg.branch || "main"}';" ^
-  "$token  = '${tokenVal}';" ^
-  "$path   = '${cfg.filePath || "history.json"}';" ^
-  "$appData = [Environment]::GetFolderPath('CommonApplicationData');" ^
-  "$cache  = Join-Path$appData 'IpHistory\\last_ip.txt';" ^
-  "New-Item -ItemType Directory -Path (Split-Path $cache) -Force | Out-Null;" ^
-  "$pub =$
+      return [
+        "@echo off",
+        "setlocal",
+        "powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -Command ^",
+        "  \"$owner  = '" + owner + "';\" ^",
+        "  \"$repo   = '" + repo + "';\" ^",
+        "  \"$branch = '" + branch + "';\" ^",
+        "  \"$token  = '" + tokenVal + "';\" ^",
+        "  \"$path   = '" + filePath + "';\" ^",
+        "  \"$appData = [Environment]::GetFolderPath('CommonApplicationData');\" ^",
+        "  \"$cache  = Join-Path $appData 'IpHistory\\last_ip.txt';\" ^",
+        "  \"New-Item -ItemType Directory -Path (Split-Path $cache) -Force | Out-Null;\" ^",
+        "  \"$pub = $null;\" ^",
+        "  \"for ($w = 1; $w -le 18; $w++) {\" ^",
+        "  \"  try { $pub = (Invoke-RestMethod -Uri 'https://api.ipify.org' -TimeoutSec 6).Trim(); if ($pub) { break } } catch {};\" ^",
+        "  \"  Start-Sleep -Seconds 10\" ^",
+        "  \"}\" ^",
+        "  \"if (-not $pub) { $pub = 'Offline / No Public IP' };\" ^",
+        "  \"$pc = $env:COMPUTERNAME;\" ^",
+        "  \"$ips = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress);\" ^",
+        "  \"$loc = if ($ips.Count -gt 0) { $ips -join ', ' } else { 'N/A' };\" ^",
+        "  \"$key = '$loc|$pub';\" ^",
+        "  \"$prev = if (Test-Path $cache) { (Get-Content $cache -Raw).Trim() } else { '' };\" ^",
+        "  \"$ev = if (-not $prev) { 'First Boot' } elseif ($key -ne $prev) { 'IP Changed / Active' } else { 'Boot / Heartbeat' };\" ^",
+        "  \"$now = Get-Date -Format 'yyyy-MM-dd HH:mm:ss';\" ^",
+        "  \"$headers = @{ Authorization = 'Bearer ' + $token; Accept = 'application/vnd.github+json' };\" ^",
+        "  \"$apiUrl = 'https://api.github.com/repos/' + $owner + '/' + $repo + '/contents/' + $path;\" ^",
+        "  \"for ($try = 1; $try -le 5; $try++) {\" ^",
+        "  \"  try {\" ^",
+        "  \"    $sha = $null; $entries = @();\" ^",
+        "  \"    try {\" ^",
+        "  \"      $existing = Invoke-RestMethod -Uri ($apiUrl + '?ref=' + $branch) -Headers $headers -TimeoutSec 12;\" ^",
+        "  \"      $sha = $existing.sha;\" ^",
+        "  \"      $decoded = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(($existing.content -replace '\\s','')));\" ^",
+        "  \"      $entries = @($decoded | ConvertFrom-Json)\" ^",
+        "  \"    } catch {};\" ^",
+        "  \"    $newItem = [PSCustomObject]@{ time=$now; pcName=$pc; event=$ev; localIp=$loc; publicIp=$pub };\" ^",
+        "  \"    $entries = @($entries) + $newItem;\" ^",
+        "  \"    $jsonText = ($entries | ConvertTo-Json -Depth 4);\" ^",
+        "  \"    $b64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonText));\" ^",
+        "  \"    $body = @{ message=('Update IP ' + $pc + ' ' + $now); content=$b64; branch=$branch };\" ^",
+        "  \"    if ($sha) { $body.sha = $sha };\" ^",
+        "  \"    Invoke-RestMethod -Uri $apiUrl -Method Put -Headers $headers -Body ($body | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 15 | Out-Null;\" ^",
+        "  \"    Set-Content -Path $cache -Value $key -NoNewline;\" ^",
+        "  \"    break\" ^",
+        "  \"  } catch { Start-Sleep -Seconds (Get-Random -Minimum 2 -Maximum 7) }\" ^",
+        "  \"}\"",
+        "endlocal"
+      ].join("\r\n");
+    }
+
+    function buildBatScript(notify = true) {
+      document.getElementById("batPreview").textContent = generateBatText();
+      if (notify) setFeedback("aala.bat script updated.");
+    }
+
+    function copyBatScript() {
+      const text = generateBatText();
+      document.getElementById("batPreview").textContent = text;
+      navigator.clipboard?.writeText(text).then(() => {
+        setFeedback("aala.bat copied to clipboard.");
+      }).catch(() => {
+        setFeedback("Copy failed — select from preview box.");
+      });
+    }
+
+    function downloadBatScript() {
+      const text = generateBatText();
+      document.getElementById("batPreview").textContent = text;
+      const blob = new Blob([text], { type: "application/x-bat;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "aala.bat";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setFeedback("Downloaded aala.bat — place it anywhere on target system and run.");
+    }
+
+    async function fetchIpLogs(showStatus = true) {
+      const cfg = getCurrentConfig();
+      const tbody = document.getElementById("ipTableBody");
+      if (!cfg.owner || !cfg.repo) return;
+
+      tbody.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted);">Fetching latest IP logs from GitHub...</td></tr>`;
+      if (showStatus) setFeedback("Fetching latest logs...");
+
+      try {
+        const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/${encodeURIComponent(cfg.branch)}/${cfg.filePath}?t=${Date.now()}`;
+        const res = await fetch(rawUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        ipLogs = Array.isArray(data) ? data.slice().reverse() : [data];
+        renderIpLogs();
+        if (showStatus) setFeedback(`Fetched ${ipLogs.length} IP log(s).`);
+      } catch (err) {
+        ipLogs = [];
+        document.getElementById("ipLogCount").textContent = "0 Logs";
+        tbody.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted);">No <code>${escapeHtml(cfg.filePath)}</code> found yet in <code>${escapeHtml(cfg.owner)}/${escapeHtml(cfg.repo)}</code>. Run <code>aala.bat</code> on a system, then click <strong>Fetch Latest IPs</strong>.</td></tr>`;
+        if (showStatus) setFeedback("No history.json logs fetched yet.");
+      }
+    }
+
+    function renderIpLogs() {
+      const q = document.getElementById("ipSearchBox").value.trim().toLowerCase();
+      const tbody = document.getElementById("ipTableBody");
+      const countEl = document.getElementById("ipLogCount");
+
+      const filtered = ipLogs.filter(item =>
+        (item.pcName || "").toLowerCase().includes(q) ||
+        (item.localIp || "").toLowerCase().includes(q) ||
+        (item.publicIp || "").toLowerCase().includes(q) ||
+        (item.event || "").toLowerCase().includes(q) ||
+        (item.time || "").toLowerCase().includes(q)
+      );
+
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Log" : "Logs"}`;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted);">No matching IP records found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(row => `
+        <tr>
+          <td>${escapeHtml(row.time || "—")}</td>
+          <td><strong>${escapeHtml(row.pcName || "Unknown")}</strong></td>
+          <td><span class="badge badge-event">${escapeHtml(row.event || "Active")}</span></td>
+          <td><code>${escapeHtml(row.localIp || "N/A")}</code></td>
+          <td><code>${escapeHtml(row.publicIp || "N/A")}</code></td>
+        </tr>
+      `).join("");
+    }
+
+    function saveNames() {
+      localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
+    }
+
+    function addName() {
+      const nameEl = document.getElementById("nameInput");
+      const noteEl = document.getElementById("noteInput");
+      const name = nameEl.value.trim();
+      const note = noteEl.value.trim();
+      if (!name) return;
+
+      entries.unshift({ id: Date.now(), name, note });
+      saveNames();
+      nameEl.value = "";
+      noteEl.value = "";
+      renderNames();
+    }
+
+    function deleteName(id) {
+      entries = entries.filter(item => item.id !== id);
+      saveNames();
+      renderNames();
+    }
+
+    function renderNames() {
+      const query = document.getElementById("searchBox").value.trim().toLowerCase();
+      const listEl = document.getElementById("nameList");
+      const countEl = document.getElementById("itemCount");
+
+      const filtered = entries.filter(item =>
+        item.name.toLowerCase().includes(query) ||
+        (item.note || "").toLowerCase().includes(query)
+      );
+
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Entry" : "Entries"}`;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<li class="item-row" style="color:var(--text-muted);">No matching entries found.</li>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => `
+        <li class="item-row">
+          <div>
+            <span class="item-name">${escapeHtml(item.name)}</span>
+            ${item.note ? `<span class="item-note">— ${escapeHtml(item.note)}</span>` : ""}
+          </div>
+          <button class="btn btn-danger btn-sm" type="button" onclick="deleteName(${item.id})">Delete</button>
+        </li>
+      `).join("");
+    }
+
+    loadConfig();
+    renderNames();
+    fetchIpLogs(false);
+  </script>
+</body>
+</html>
