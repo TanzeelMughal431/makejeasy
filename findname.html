@@ -3,720 +3,589 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fleet RDP &amp; Live System IP Monitor — MakeJEasy Pro</title>
+  <title>Fleet IP Monitor — MakeJEasy Pro</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div class="container">
-    <!-- Top Header -->
+  <main class="container">
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">FN</div>
         <div>
-          <h1>Multi-PC RDP &amp; Live IP Fleet Monitor</h1>
-          <p class="subtitle">Live Online/Offline status, PC Name, Username, Local &amp; RDP IP across all your laptops</p>
+          <h1>Multi-PC Live IP &amp; RDP Fleet Monitor</h1>
+          <p class="subtitle">Heartbeat, public and local IPv4, owner labels, and Windows client diagnostics</p>
         </div>
       </div>
-      <div class="row" style="margin-bottom: 0;">
-        <span class="pill">
-          <span class="status-dot"></span>
-          TanzeelMughal431/makejeasy
-        </span>
-        <button class="btn btn-gold" type="button" onclick="downloadBatScript()">Download aala.bat</button>
-        <a class="btn btn-outline" href="index.html">Back to Home</a>
-      </div>
+      <a class="btn btn-outline" href="index.html">Back to Home</a>
     </header>
 
-    <!-- Fleet Summary & One-Click Refresh + Fault Tracer -->
     <section class="card">
       <div class="card-title">
-        <h2>One-Click Fleet Status &amp; Fault Diagnostics</h2>
+        <h2>Dashboard Access</h2>
+        <span class="pill" id="connectionState">Not connected</span>
+      </div>
+      <p class="helper">Enter the dashboard token configured in Netlify. It is kept in memory only for this page session and is never included in the Windows client.</p>
+      <div class="row">
+        <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Netlify DASHBOARD_TOKEN" aria-label="Dashboard access token" />
+        <button class="btn btn-gold" id="connectButton" type="button">Connect</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <h2>Fleet Status &amp; Diagnostics</h2>
         <div class="row" style="margin-bottom: 0;">
-          <button class="btn btn-outline btn-sm" type="button" onclick="runDiagnostics()">Run Fault Check</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="registerThisBrowserDevice()">Register This Laptop</button>
-          <button class="btn btn-gold" type="button" onclick="fetchAllDevices(true)">Refresh All PCs Now</button>
+          <button class="btn btn-outline btn-sm" id="diagnosticsButton" type="button">Run Fault Check / Diagnostics</button>
+          <button class="btn btn-gold" id="refreshButton" type="button">Refresh All PCs Now</button>
         </div>
       </div>
-
       <div class="row">
         <span class="pill" id="statTotal">Total PCs: 0</span>
         <span class="pill" id="statOnline">Online: 0</span>
         <span class="pill" id="statOffline">Offline: 0</span>
         <span class="pill" id="statErrors">Errors: 0</span>
-        <span class="pill" id="thisBrowserIp">This Browser IPv4: Checking...</span>
+        <span class="pill" id="lastSyncBadge">Not synced</span>
       </div>
-
-      <p class="helper" id="diagOutput">
-        <strong>System Diagnostics:</strong> Ready. Click <em>Refresh All PCs Now</em> to check all laptops, or <em>Run Fault Check</em> to trace API/Token/Network issues.
-      </p>
+      <p class="helper" id="diagOutput" role="status" aria-live="polite">Connect to the fleet backend to load registered PCs or run diagnostics.</p>
     </section>
 
-    <!-- Live Fleet Table -->
     <section class="card">
       <div class="card-title">
-        <h2>All Systems — Live RDP IPs, Usernames &amp; Status</h2>
-        <div class="row" style="margin-bottom: 0;">
-          <span class="pill" id="lastSyncBadge">Syncing...</span>
-          <button class="btn btn-outline btn-sm" type="button" onclick="copyBatScript()">Copy BAT</button>
-        </div>
+        <h2>Registered Windows PCs</h2>
+        <button class="btn btn-outline btn-sm" id="downloadClientButton" type="button">Generate Windows Client</button>
       </div>
-
+      <p class="helper">ONLINE means a successful heartbeat within 35 minutes. ERROR means the latest received heartbeat reported a fault. A PC that cannot reach the backend cannot report its current fault; its local log records that failure and the dashboard eventually marks it OFFLINE.</p>
       <div class="row">
-        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Search by Assigned Label, PC Name, Username, Public IP, Local IP, or Status..." oninput="renderFleetTable()" />
+        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Search label, PC, user, IP, or status..." aria-label="Search fleet" />
       </div>
-
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Status</th>
-              <th>Assigned Label (Kis Ka Laptop)</th>
-              <th>PC Name &amp; Username</th>
-              <th>Public IPv4 (For RDP)</th>
+              <th>Assigned Name / Owner</th>
+              <th>PC / Windows User</th>
+              <th>Public IPv4 (RDP)</th>
               <th>Local IPv4</th>
-              <th>Last Seen &amp; Trigger / Fault Info</th>
+              <th>Last Heartbeat / Diagnostics</th>
             </tr>
           </thead>
           <tbody id="ipTableBody">
-            <tr>
-              <td colspan="6" style="color: var(--text-muted);">Loading fleet data from GitHub...</td>
-            </tr>
+            <tr><td colspan="6" style="color: var(--text-muted);">Connect to load fleet data.</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="helper">
-        Drop <code>aala.bat</code> on each laptop and run once — it writes <code>%LOCALAPPDATA%\MakeJEasyAgent\agent.ps1</code>, registers startup + 30-minute sync, and logs output to <code>agent.log</code>.
-      </p>
     </section>
 
-    <!-- Quick Name & Reference Directory -->
+    <section class="card">
+      <div class="card-title">
+        <h2>Generate a Client for a New PC</h2>
+      </div>
+      <p class="helper">Create a unique, revocable device credential and download a transparent PowerShell client. Run it once on a PC you administer; it installs a visible per-user scheduled task and writes diagnostics to <code>%LOCALAPPDATA%\MakeJEasyAgent\agent.log</code>.</p>
+      <div class="row">
+        <input class="flex-1" id="newDeviceLabel" type="text" maxlength="80" placeholder="Assigned name / owner label (e.g. Finance laptop)" aria-label="New device assigned name" />
+        <button class="btn btn-outline" id="generateClientButton" type="button">Enroll &amp; Download .ps1</button>
+      </div>
+    </section>
+
     <section class="card">
       <div class="card-title">
         <h2>Quick Name &amp; Note Directory</h2>
         <span class="pill" id="itemCount">0 Entries</span>
       </div>
-
       <div class="row">
-        <input class="flex-1" id="searchBox" type="search" placeholder="Search saved names or notes..." oninput="renderNames()" />
+        <input class="flex-1" id="searchBox" type="search" placeholder="Search saved names or notes..." aria-label="Search saved entries" />
       </div>
-
       <div class="row">
-        <input class="flex-1" id="nameInput" type="text" placeholder="Enter name or label..." />
-        <input class="flex-1" id="noteInput" type="text" placeholder="Optional note, IP, or tag..." />
-        <button class="btn btn-gold" type="button" onclick="addName()">Add Entry</button>
+        <input class="flex-1" id="nameInput" type="text" maxlength="120" placeholder="Enter name or label..." aria-label="Entry name" />
+        <input class="flex-1" id="noteInput" type="text" maxlength="300" placeholder="Optional note..." aria-label="Entry note" />
+        <button class="btn btn-gold" id="addNameButton" type="button">Add Entry</button>
       </div>
-
       <ul class="item-list" id="nameList"></ul>
+      <p class="helper">These quick notes remain in this browser only.</p>
     </section>
-  </div>
+  </main>
 
   <script>
-    const REPO_CFG = {
-      owner: "TanzeelMughal431",
-      repo: "makejeasy",
-      branch: "main",
-      fleetPath: "devices_fleet.json",
-      offlineThresholdMinutes: 35,
-      tParts: [
-        "github_pat_11A3L2SQA0NQ8jWgT98zUJ_7JgptcNiad2FnEbFahK6Q884QECR",
-        "7Z5JQPcRKJbBtv4CCWJTKPS1420cjEK"
-      ]
-    };
-
-    const LOCAL_LABELS_KEY = "makejeasy_fleet_labels_v2";
+    const API_PATH = "/.netlify/functions/fleet";
+    const OFFLINE_AFTER_MS = 35 * 60 * 1000;
     const NAMES_KEY = "makejeasy_findname_entries_v3";
-
-    let fleetMap = {};
-    let localLabels = JSON.parse(localStorage.getItem(LOCAL_LABELS_KEY) || "{}");
-    let entries = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
+    let dashboardToken = "";
+    let fleet = [];
     let isSyncing = false;
+    let entries = loadEntries();
 
-    function getToken() {
-      return REPO_CFG.tParts.join("");
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
     }
 
-    function encodeUtf8Base64(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
+    function setMessage(message, isError) {
+      const output = document.getElementById("diagOutput");
+      output.textContent = message;
+      output.style.color = isError ? "var(--danger-text)" : "var(--gold-light)";
+      output.style.whiteSpace = "pre-line";
     }
 
-    function decodeUtf8Base64(b64) {
-      const clean = String(b64 || "").replace(/\s+/g, "");
-      const bin = atob(clean);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    }
-
-    function escapeHtml(val) {
-      return String(val ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function setDiag(html) {
-      document.getElementById("diagOutput").innerHTML = html;
-    }
-
-    function copyText(text, label) {
-      if (!text || text === "N/A" || text === "Offline / Blocked") return;
-      navigator.clipboard?.writeText(text).then(() => {
-        document.getElementById("lastSyncBadge").textContent = `Copied ${label}: ${text}`;
+    async function apiRequest(action, options = {}) {
+      if (!dashboardToken) throw new Error("Connect with the dashboard token first.");
+      const method = options.method || "GET";
+      const url = method === "GET" ? `${API_PATH}?action=${encodeURIComponent(action)}` : API_PATH;
+      const response = await fetch(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${dashboardToken}`,
+          ...(options.body ? { "Content-Type": "application/json" } : {})
+        },
+        ...(options.body ? { body: JSON.stringify({ action, ...options.body }) } : {}),
+        ...(method === "GET" ? { cache: "no-store" } : {})
       });
-    }
-
-    async function detectBrowserIp() {
-      const el = document.getElementById("thisBrowserIp");
-      const sources = [
-        { url: "https://api.ipify.org?format=json", fn: async r => (await r.json()).ip },
-        { url: "https://api4.ipify.org?format=json", fn: async r => (await r.json()).ip },
-        { url: "https://ipwho.is/", fn: async r => (await r.json()).ip }
-      ];
-      for (const s of sources) {
-        try {
-          const res = await fetch(s.url, { cache: "no-store" });
-          if (res.ok) {
-            const ip = await s.fn(res);
-            if (ip && ip.length < 64) {
-              el.textContent = `This Browser IPv4: ${ip}`;
-              return ip;
-            }
-          }
-        } catch (_) {}
-      }
-      el.textContent = "This Browser IPv4: Unavailable";
-      return null;
-    }
-
-    async function runDiagnostics() {
-      setDiag("Running fault trace across Internet IPv4 API, GitHub Token, and Fleet File...");
-      const logs = [];
-
-      const myIp = await detectBrowserIp();
-      if (myIp) {
-        logs.push(`[OK] Internet & IPv4 API: Working (Browser IPv4: <code>${escapeHtml(myIp)}</code>)`);
-      } else {
-        logs.push(`[FAULT] Internet & IPv4 API: Could not reach api.ipify.org / ipwho.is.`);
-      }
-
+      let payload;
       try {
-        const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.fleetPath}?ref=${REPO_CFG.branch}&t=${Date.now()}`;
-        const res = await fetch(apiUrl, {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-            Accept: "application/vnd.github+json"
-          },
-          cache: "no-store"
-        });
-
-        if (res.status === 200) {
-          logs.push(`[OK] GitHub API & Token: HTTP 200 OK (<code>${REPO_CFG.fleetPath}</code> accessible).`);
-        } else if (res.status === 404) {
-          logs.push(`[NOTE] GitHub File HTTP 404: Token valid, but <code>${REPO_CFG.fleetPath}</code> not created yet. Run <code>aala.bat</code> or click <em>Register This Laptop</em>.`);
-        } else if (res.status === 401 || res.status === 403) {
-          logs.push(`[FAULT] GitHub Token HTTP ${res.status}: Token expired, revoked, or missing <code>Contents: Read and write</code> permission.`);
-        } else {
-          logs.push(`[FAULT] GitHub HTTP ${res.status}: Check repository/branch.`);
-        }
-      } catch (err) {
-        logs.push(`[FAULT] Network / CORS: ${escapeHtml(err.message)}`);
+        payload = await response.json();
+      } catch {
+        throw new Error(`Backend returned a non-JSON response (HTTP ${response.status}).`);
       }
-
-      Object.values(fleetMap).forEach(d => {
-        if (d.status === "ERROR" || (d.errorMsg && d.errorMsg !== "None")) {
-          logs.push(`[AGENT FAULT - ${escapeHtml(d.pcName)}] ${escapeHtml(d.errorMsg)}`);
-        }
-      });
-
-      setDiag(logs.join(" | "));
+      if (!response.ok) throw new Error(payload.error || `Backend request failed (HTTP ${response.status}).`);
+      return payload;
     }
 
-    async function registerThisBrowserDevice() {
-      setDiag("Detecting this laptop's IPv4 and registering into GitHub fleet...");
-      const pubIp = await detectBrowserIp();
-      if (!pubIp) {
-        setDiag("[FAULT] Cannot detect public IPv4 from browser. Check internet connection.");
+    async function connectDashboard() {
+      dashboardToken = document.getElementById("dashboardToken").value.trim();
+      if (!dashboardToken) {
+        setMessage("Enter the Netlify dashboard token.", true);
         return;
       }
-
-      const customLabel = prompt("Enter a name/label for this laptop (e.g., Tanzeel-Main-Laptop):", "Browser-Laptop") || "Browser-Laptop";
-      const deviceId = `WEB_${customLabel.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-
+      document.getElementById("connectionState").textContent = "Connecting...";
       try {
-        await upsertDeviceInGitHub(deviceId, {
-          deviceId,
-          pcName: customLabel,
-          userName: "Web-Browser-Session",
-          localIp: "Browser-Mode",
-          publicIp: pubIp,
-          status: "OK",
-          errorMsg: "None",
-          trigger: "Manual-Web-Button",
-          lastSeenEpoch: Math.floor(Date.now() / 1000),
-          lastSeenText: new Date().toLocaleString(),
-          label: customLabel
-        });
-        setDiag(`[OK] Registered <strong>${escapeHtml(customLabel)}</strong> with IPv4 <code>${escapeHtml(pubIp)}</code>.`);
-        await fetchAllDevices(false);
-      } catch (err) {
-        setDiag(`[FAULT] Push Failed: ${escapeHtml(err.message)}`);
+        await refreshFleet(false);
+        document.getElementById("connectionState").textContent = "Connected";
+        setMessage("Connected to the protected fleet backend.", false);
+      } catch (error) {
+        dashboardToken = "";
+        document.getElementById("connectionState").textContent = "Not connected";
+        setMessage(`Connection failed: ${error.message}`, true);
       }
     }
 
-    async function upsertDeviceInGitHub(deviceId, updatedFields) {
-      const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.fleetPath}`;
-      const headers = {
-        Authorization: `Bearer ${getToken()}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json"
-      };
-
-      let sha = null;
-      let currentFleet = {};
-
-      const getRes = await fetch(`${apiUrl}?ref=${REPO_CFG.branch}&t=${Date.now()}`, { headers, cache: "no-store" });
-      if (getRes.ok) {
-        const meta = await getRes.json();
-        sha = meta.sha;
-        if (meta.content) {
-          try {
-            const parsed = JSON.parse(decodeUtf8Base64(meta.content));
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) currentFleet = parsed;
-          } catch (_) {}
-        }
-      } else if (getRes.status !== 404) {
-        throw new Error(`GitHub GET HTTP ${getRes.status}`);
-      }
-
-      currentFleet[deviceId] = {
-        ...(currentFleet[deviceId] || {}),
-        ...updatedFields
-      };
-
-      const body = {
-        message: `Update fleet device ${deviceId}`,
-        content: encodeUtf8Base64(JSON.stringify(currentFleet, null, 2)),
-        branch: REPO_CFG.branch
-      };
-      if (sha) body.sha = sha;
-
-      const putRes = await fetch(apiUrl, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify(body)
-      });
-      if (!putRes.ok) {
-        throw new Error(`GitHub PUT HTTP ${putRes.status}`);
-      }
-      fleetMap = currentFleet;
-    }
-
-    async function saveDeviceLabel(deviceId) {
-      const input = document.getElementById(`lbl-${deviceId}`);
-      const newLabel = input ? input.value.trim() : "";
-      localLabels[deviceId] = newLabel;
-      localStorage.setItem(LOCAL_LABELS_KEY, JSON.stringify(localLabels));
-
-      if (fleetMap[deviceId]) {
-        fleetMap[deviceId].label = newLabel;
-      }
-      renderFleetTable();
-      document.getElementById("lastSyncBadge").textContent = "Saving label...";
-
-      try {
-        await upsertDeviceInGitHub(deviceId, { label: newLabel });
-        document.getElementById("lastSyncBadge").textContent = `Saved "${newLabel}"`;
-      } catch (err) {
-        document.getElementById("lastSyncBadge").textContent = `Saved locally (${err.message})`;
-      }
-    }
-
-    async function fetchAllDevices(manualClick = false) {
+    async function refreshFleet(manual) {
       if (isSyncing) return;
       isSyncing = true;
-      const badge = document.getElementById("lastSyncBadge");
-      badge.textContent = "Fetching all PCs...";
-
+      document.getElementById("lastSyncBadge").textContent = "Refreshing...";
       try {
-        const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.fleetPath}?ref=${REPO_CFG.branch}&t=${Date.now()}`;
-        const res = await fetch(apiUrl, {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-            Accept: "application/vnd.github+json"
-          },
-          cache: "no-store"
-        });
-
-        if (res.status === 404) {
-          fleetMap = {};
-          renderFleetTable();
-          badge.textContent = "No PCs registered yet";
-          if (manualClick) {
-            setDiag("[NOTE] Fleet Empty: Download <code>aala.bat</code> and run it once on each laptop.");
-          }
-          return;
-        }
-
-        if (!res.ok) {
-          throw new Error(`GitHub API HTTP ${res.status}`);
-        }
-
-        const meta = await res.json();
-        const parsed = JSON.parse(decodeUtf8Base64(meta.content));
-        fleetMap = (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
-        renderFleetTable();
-        badge.textContent = `Synced at ${new Date().toLocaleTimeString()}`;
-
-        if (manualClick) {
-          setDiag(`[OK] Fleet Refreshed: Loaded <strong>${Object.keys(fleetMap).length}</strong> system(s) live from GitHub.`);
-        }
-      } catch (err) {
-        badge.textContent = "Sync Error";
-        if (manualClick) {
-          setDiag(`[FAULT] Sync Error: ${escapeHtml(err.message)} — Click <em>Run Fault Check</em>.`);
-        }
+        const result = await apiRequest("list");
+        fleet = Array.isArray(result.devices) ? result.devices : [];
+        renderFleet();
+        document.getElementById("lastSyncBadge").textContent = `Synced ${new Date().toLocaleTimeString()}`;
+        if (manual) setMessage(`Refresh complete: ${fleet.length} registered PC(s).`, false);
+      } catch (error) {
+        document.getElementById("lastSyncBadge").textContent = "Sync failed";
+        if (manual) setMessage(`Fleet refresh failed: ${error.message}`, true);
+        throw error;
       } finally {
         isSyncing = false;
       }
     }
 
-    function computeDeviceState(dev) {
-      const nowSec = Math.floor(Date.now() / 1000);
-      const lastSec = Number(dev.lastSeenEpoch || 0);
-      const ageMinutes = lastSec > 0 ? Math.floor((nowSec - lastSec) / 60) : 99999;
-
-      if (dev.status === "ERROR" || (dev.errorMsg && dev.errorMsg !== "None")) {
-        return { state: "ERROR", ageMinutes };
+    async function runDiagnostics() {
+      setMessage("Testing dashboard-to-backend connectivity, authorization, and storage read/write permissions...", false);
+      try {
+        const result = await apiRequest("diagnostics");
+        const lines = (result.checks || []).map(check => `${check.ok ? "[OK]" : "[FAULT]"} ${check.name}: ${check.detail}`);
+        setMessage(lines.join("\n") || "Diagnostics returned no checks.", lines.some(line => line.startsWith("[FAULT]")));
+      } catch (error) {
+        setMessage(`Dashboard / API fault: ${error.message}`, true);
       }
-      if (ageMinutes <= REPO_CFG.offlineThresholdMinutes) {
-        return { state: "ONLINE", ageMinutes };
-      }
-      return { state: "OFFLINE", ageMinutes };
     }
 
-    function renderFleetTable() {
-      const q = document.getElementById("ipSearchBox").value.trim().toLowerCase();
-      const tbody = document.getElementById("ipTableBody");
+    function deviceState(device) {
+      const seen = Date.parse(device.receivedAt || "");
+      const fresh = Number.isFinite(seen) && Date.now() - seen <= OFFLINE_AFTER_MS;
+      if (fresh && device.status === "ERROR") return "ERROR";
+      if (fresh) return "ONLINE";
+      return "OFFLINE";
+    }
 
-      const devices = Object.values(fleetMap).map(dev => {
-        const computed = computeDeviceState(dev);
-        const resolvedLabel = dev.label || localLabels[dev.deviceId] || "";
-        return { ...dev, ...computed, resolvedLabel };
-      });
+    function cell(text) {
+      const td = document.createElement("td");
+      td.textContent = text === "" ? "" : (text || "—");
+      return td;
+    }
 
-      const order = { ONLINE: 1, ERROR: 2, OFFLINE: 3 };
-      devices.sort((a, b) => (order[a.state] - order[b.state]) || (b.lastSeenEpoch - a.lastSeenEpoch));
+    function actionButton(label, callback) {
+      const button = document.createElement("button");
+      button.className = "btn btn-outline btn-sm";
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", callback);
+      return button;
+    }
 
+    async function copyIp(value, label) {
+      if (!value) {
+        setMessage(`No ${label} is available to copy.`, true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(value);
+        setMessage(`${label} copied.`, false);
+      } catch (error) {
+        setMessage(`Copy failed: ${error.message}`, true);
+      }
+    }
+
+    function renderFleet() {
+      const query = document.getElementById("ipSearchBox").value.trim().toLowerCase();
+      const devices = fleet.map(device => ({ ...device, state: deviceState(device) }));
+      const order = { ONLINE: 0, ERROR: 1, OFFLINE: 2 };
+      devices.sort((a, b) => order[a.state] - order[b.state] || String(b.receivedAt).localeCompare(String(a.receivedAt)));
       document.getElementById("statTotal").textContent = `Total PCs: ${devices.length}`;
       document.getElementById("statOnline").textContent = `Online: ${devices.filter(d => d.state === "ONLINE").length}`;
       document.getElementById("statOffline").textContent = `Offline: ${devices.filter(d => d.state === "OFFLINE").length}`;
       document.getElementById("statErrors").textContent = `Errors: ${devices.filter(d => d.state === "ERROR").length}`;
 
-      const filtered = devices.filter(d =>
-        d.resolvedLabel.toLowerCase().includes(q) ||
-        (d.pcName || "").toLowerCase().includes(q) ||
-        (d.userName || "").toLowerCase().includes(q) ||
-        (d.publicIp || "").toLowerCase().includes(q) ||
-        (d.localIp || "").toLowerCase().includes(q) ||
-        d.state.toLowerCase().includes(q)
+      const tbody = document.getElementById("ipTableBody");
+      tbody.replaceChildren();
+      const filtered = devices.filter(device =>
+        [device.label, device.pcName, device.userName, device.publicIp, device.localIp, device.state]
+          .some(value => String(value || "").toLowerCase().includes(query))
       );
-
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">No matching systems found. Download <code>aala.bat</code> and run it once on each laptop.</td></tr>`;
+        const row = document.createElement("tr");
+        const empty = cell(devices.length ? "No matching systems." : "No PCs registered yet. Generate and install a client on an authorized PC.");
+        empty.colSpan = 6;
+        empty.style.color = "var(--text-muted)";
+        row.append(empty);
+        tbody.append(row);
         return;
       }
 
-      tbody.innerHTML = filtered.map(d => {
-        let statePill = "";
-        if (d.state === "ONLINE") {
-          statePill = `<span class="pill"><span class="status-dot"></span>ONLINE</span>`;
-        } else if (d.state === "ERROR") {
-          statePill = `<span class="badge badge-event">ERROR</span>`;
-        } else {
-          statePill = `<span class="pill">OFFLINE</span>`;
+      for (const device of filtered) {
+        const row = document.createElement("tr");
+        const statusCell = cell("");
+        const statusBadge = document.createElement("span");
+        statusBadge.className = device.state === "ERROR" ? "badge badge-danger" : "pill";
+        statusBadge.textContent = device.state;
+        statusCell.append(statusBadge);
+        row.append(statusCell);
+
+        const labelCell = cell("");
+        const labelInput = document.createElement("input");
+        labelInput.type = "text";
+        labelInput.maxLength = 80;
+        labelInput.value = device.label || "";
+        labelInput.setAttribute("aria-label", `Assigned name for ${device.pcName || device.deviceId}`);
+        labelInput.style.cssText = "padding:6px 9px;font-size:12.5px;min-width:145px;";
+        const save = actionButton("Save", async () => {
+          save.disabled = true;
+          try {
+            const label = labelInput.value.trim();
+            await apiRequest("label", { method: "POST", body: { deviceId: device.deviceId, label } });
+            const savedDevice = fleet.find(item => item.deviceId === device.deviceId);
+            if (savedDevice) savedDevice.label = label;
+            setMessage(`Assigned name saved for ${device.pcName || device.deviceId}.`, false);
+            renderFleet();
+          } catch (error) {
+            setMessage(`Could not save assigned name: ${error.message}`, true);
+            save.disabled = false;
+          }
+        });
+        labelCell.append(labelInput, save);
+        row.append(labelCell);
+
+        const machineCell = cell("");
+        const machineName = document.createElement("strong");
+        machineName.textContent = device.pcName || "Unknown";
+        const username = document.createElement("div");
+        username.className = "helper";
+        username.textContent = `User: ${device.userName || "N/A"}`;
+        machineCell.append(machineName, username);
+        row.append(machineCell);
+
+        for (const [ip, label] of [[device.publicIp, "Public IP"], [device.localIp, "Local IP"]]) {
+          const ipCell = cell("");
+          const code = document.createElement("code");
+          code.textContent = ip || "N/A";
+          ipCell.append(code, document.createTextNode(" "));
+          ipCell.append(actionButton("Copy IP", () => copyIp(ip, label)));
+          row.append(ipCell);
         }
 
-        const ageText = d.ageMinutes < 1 ? "Just now" : (d.ageMinutes < 1440 ? `${d.ageMinutes}m ago` : `${Math.floor(d.ageMinutes / 1440)}d ago`);
-
-        return `
-          <tr>
-            <td>${statePill}</td>
-            <td>
-              <div style="display:flex; gap:6px; align-items:center; min-width:210px;">
-                <input id="lbl-${escapeHtml(d.deviceId)}" type="text" value="${escapeHtml(d.resolvedLabel)}" placeholder="Assign name..." style="padding:6px 9px; font-size:12.5px;" />
-                <button class="btn btn-gold btn-sm" type="button" onclick="saveDeviceLabel('${escapeHtml(d.deviceId)}')">Save</button>
-              </div>
-            </td>
-            <td>
-              <strong>${escapeHtml(d.pcName || "Unknown")}</strong>
-              <div class="helper" style="margin-top:2px;">User: <strong>${escapeHtml(d.userName || "N/A")}</strong></div>
-            </td>
-            <td>
-              <code>${escapeHtml(d.publicIp || "N/A")}</code>
-              <button class="btn btn-outline btn-sm" type="button" onclick="copyText('${escapeHtml(d.publicIp)}', 'RDP IP')">Copy</button>
-            </td>
-            <td>
-              <code>${escapeHtml(d.localIp || "N/A")}</code>
-              <button class="btn btn-outline btn-sm" type="button" onclick="copyText('${escapeHtml(d.localIp)}', 'Local IP')">Copy</button>
-            </td>
-            <td>
-              <div><strong>${escapeHtml(d.lastSeenText || "—")}</strong> <span class="helper">(${ageText})</span></div>
-              <div class="helper">Trigger: ${escapeHtml(d.trigger || "Auto")}</div>
-              ${d.errorMsg && d.errorMsg !== "None" ? `<div class="helper">Fault: ${escapeHtml(d.errorMsg)}</div>` : ""}
-            </td>
-          </tr>
-        `;
-      }).join("");
+        const seenCell = cell("");
+        const seen = document.createElement("strong");
+        seen.textContent = device.receivedAt ? new Date(device.receivedAt).toLocaleString() : "Never";
+        const detail = document.createElement("div");
+        detail.className = "helper";
+        const age = device.receivedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(device.receivedAt)) / 60000)) : null;
+        detail.textContent = device.errorMsg ? `Fault: ${device.errorMsg}` : (age === null ? "No heartbeat received" : `Last heartbeat ${age} minute(s) ago`);
+        const revoke = actionButton("Revoke", async () => {
+          if (!window.confirm(`Revoke and remove ${device.label || device.pcName || device.deviceId}? The installed client will stop reporting.`)) return;
+          revoke.disabled = true;
+          try {
+            await apiRequest("revoke", { method: "POST", body: { deviceId: device.deviceId } });
+            fleet = fleet.filter(item => item.deviceId !== device.deviceId);
+            renderFleet();
+            setMessage("Device credential revoked and fleet record removed.", false);
+          } catch (error) {
+            setMessage(`Could not revoke device: ${error.message}`, true);
+            revoke.disabled = false;
+          }
+        });
+        seenCell.append(seen, detail, revoke);
+        row.append(seenCell);
+        tbody.append(row);
+      }
     }
 
-    function generateBatText() {
-      const p1 = REPO_CFG.tParts[0];
-      const p2 = REPO_CFG.tParts[1];
+    function powershellQuote(value) {
+      return `'${String(value).replace(/'/g, "''")}'`;
+    }
 
-      const psScript = `
-$ErrorActionPreference = 'Continue'
+    function makeWindowsClient(deviceId, deviceToken) {
+      const baseUrl = location.protocol === "https:" ? location.origin : "https://makejeasypro.netlify.app";
+      const apiUrl = new URL(API_PATH, baseUrl).toString();
+      return `# MakeJEasy Fleet Monitor - transparent per-user scheduled task
+# Review this script before running it. Remove the task with -Uninstall.
+param(
+  [switch]$Install,
+  [switch]$RunOnce,
+  [switch]$Uninstall
+)
+
+$ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ApiUrl = ${powershellQuote(apiUrl)}
+$DeviceId = ${powershellQuote(deviceId)}
+$DeviceToken = ${powershellQuote(deviceToken)}
+$TaskName = 'MakeJEasy Fleet Monitor'
+$WorkDir = Join-Path $env:LOCALAPPDATA 'MakeJEasyAgent'
+$LogFile = Join-Path $WorkDir 'agent.log'
 
-$owner  = '${REPO_CFG.owner}'
-$repo   = '${REPO_CFG.repo}'
-$branch = '${REPO_CFG.branch}'
-$path   = '${REPO_CFG.fleetPath}'
-$token  = '${p1}' + '${p2}'
-
-$workDir = Join-Path $env:LOCALAPPDATA 'MakeJEasyAgent'
-$logFile = Join-Path $workDir 'agent.log'
-$psPath  = Join-Path $workDir 'agent.ps1'
-New-Item -ItemType Directory -Path $workDir -Force | Out-Null
-
-function Write-Log($m) {
-  $line = "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m
-  Add-Content -Path $logFile -Value $line -ErrorAction SilentlyContinue
+function Write-AgentLog([string]$Message) {
+  $stamp = [DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')
+  Add-Content -LiteralPath $LogFile -Value "[$stamp] $Message" -Encoding UTF8
 }
 
-Write-Log "=== Agent started ==="
-
-# Startup persistence (HKCU Run)
-try {
-  $runKey = 'HKCU:\\Software\\Microsoft\\CurrentVersion\\Run'
-  $cmdVal = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Startup"
-  New-ItemProperty -Path $runKey -Name 'MakeJEasyFleetAgent' -Value $cmdVal -PropertyType String -Force | Out-Null
-} catch {
-  Write-Log "Startup Run warn: $($_.Exception.Message)"
-}
-
-# Scheduled Task for every 30 minutes (best effort)
-try {
-  $taskName = 'MakeJEasyFleetAgent30m'
-  $action   = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Scheduled-30m"
-  $trigLoop = New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(30)) -RepetitionInterval (New-TimeSpan -Minutes 30)
-  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-  Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigLoop -Settings $settings -Force | Out-Null
-} catch {
-  Write-Log "Task warn: $($_.Exception.Message)"
-}
-
-$triggerMode = if ($args.Count -gt 0) { $args[0] } else { 'Manual-Run' }
-$pcName   = $env:COMPUTERNAME
-$userName = $env:USERNAME
-$deviceId = ($pcName + '_' + $userName) -replace '[^a-zA-Z0-9_-]', '_'
-
-$ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
-  $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike '*vEthernet*'
-} | Select-Object -ExpandProperty IPAddress)
-$localIp = if ($ips.Count -gt 0) { ($ips -join ', ') } else { 'N/A' }
-
-$pubIp = $null
-$errDetail = 'None'
-$sources = @('https://api4.ipify.org', 'https://api.ipify.org', 'https://ipinfo.io/ip')
-foreach ($src in $sources) {
-  try {
-    $val = (Invoke-RestMethod -Uri $src -TimeoutSec 8).ToString().Trim()
-    if ($val -and $val.Length -lt 64) { $pubIp = $val; break }
-  } catch {
-    $errDetail = "Public IP warning: $($_.Exception.Message)"
+function Get-IPv4([string]$Uri, [string]$Format) {
+  $result = Invoke-RestMethod -Uri $Uri -TimeoutSec 10
+  if ($Format -eq 'json') { $address = [string]$result.ip } else { $address = [string]$result }
+  $parsed = $null
+  if ([System.Net.IPAddress]::TryParse($address.Trim(), [ref]$parsed) -and $parsed.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+    return $parsed.ToString()
   }
-}
-if (-not $pubIp) {
-  $pubIp = 'Offline / Blocked'
-} else {
-  $errDetail = 'None'
+  throw "Service returned an invalid IPv4 address: $Uri"
 }
 
-$nowEpoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$nowText  = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-
-$headers = @{
-  Authorization  = "Bearer $token"
-  Accept         = 'application/vnd.github+json'
-  'User-Agent'   = 'MakeJEasy-Fleet-Agent'
-}
-$apiUrl = "https://api.github.com/repos/$owner/$repo/contents/$path"
-
-for ($try = 1; $try -le 4; $try++) {
+function Send-Heartbeat {
+  $problems = New-Object System.Collections.Generic.List[string]
+  $pcName = $env:COMPUTERNAME
+  $userName = $env:USERNAME
+  $localIp = $null
   try {
-    $sha = $null
-    $fleet = @{}
+    $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object {
+      $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.AddressState -eq 'Preferred'
+    } | Sort-Object InterfaceIndex)
+    if ($addresses.Count -gt 0) { $localIp = $addresses[0].IPAddress }
+    if (-not $localIp) { $problems.Add('No usable local IPv4 address was found.') }
+  } catch {
+    $problems.Add("Local IPv4 lookup failed: $($_.Exception.Message)")
+  }
+
+  $publicIp = $null
+  $ipServices = @(
+    @{ Uri = 'https://api4.ipify.org?format=json'; Format = 'json' },
+    @{ Uri = 'https://ipv4.icanhazip.com'; Format = 'text' },
+    @{ Uri = 'https://ipinfo.io/ip'; Format = 'text' }
+  )
+  foreach ($service in $ipServices) {
     try {
-      $res = Invoke-RestMethod -Uri "$apiUrl?ref=$branch" -Headers $headers -Method Get -TimeoutSec 15
-      $sha = $res.sha
-      $rawJson = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(($res.content -replace '\\s','')))
-      $obj = $rawJson | ConvertFrom-Json
-      if ($obj) {
-        foreach ($prop in $obj.PSObject.Properties) {
-          $fleet[$prop.Name] = $prop.Value
-        }
-      }
+      $publicIp = Get-IPv4 -Uri $service.Uri -Format $service.Format
+      break
     } catch {
-      $statusCode = 0
-      try { $statusCode = [int]$_.Exception.Response.StatusCode.value__ } catch {}
-      if ($statusCode -ne 404) {
-        throw $_
+      $problems.Add("Public IPv4 lookup failed at $($service.Uri): $($_.Exception.Message)")
+    }
+  }
+  if (-not $publicIp) { $problems.Add('All public IPv4 lookup services failed.') }
+
+  $payload = @{
+    action = 'heartbeat'
+    deviceId = $DeviceId
+    pcName = $pcName
+    userName = $userName
+    localIp = $localIp
+    publicIp = $publicIp
+    collectedAt = [DateTimeOffset]::UtcNow.ToString('o')
+    status = if ($problems.Count -gt 0) { 'ERROR' } else { 'OK' }
+    errorMsg = ($problems -join ' | ')
+  } | ConvertTo-Json -Compress
+
+  try {
+    Invoke-RestMethod -Uri $ApiUrl -Method Post -Headers @{ Authorization = "Bearer $DeviceToken" } -ContentType 'application/json' -Body $payload -TimeoutSec 20 | Out-Null
+    $finalStatus = if ($problems.Count -eq 0) { 'OK' } else { 'ERROR' }
+    Write-AgentLog "Heartbeat accepted by backend. PC=$pcName User=$userName PublicIPv4=$publicIp LocalIPv4=$localIp Status=$finalStatus"
+  } catch {
+    Write-AgentLog "BACKEND ERROR: heartbeat was not accepted. $($_.Exception.Message)"
+    throw
+  }
+  if ($problems.Count -gt 0) { Write-AgentLog ("CLIENT ERROR: " + ($problems -join ' | ')) }
+}
+
+try {
+  if ($Uninstall) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    Write-Output "Removed scheduled task '$TaskName'. Logs and client files were kept in $WorkDir."
+    exit 0
+  }
+
+  New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
+  if ($Install) {
+    $sourcePath = $MyInvocation.MyCommand.Path
+    if (-not $sourcePath) { throw 'Save this script as a .ps1 file before installing it.' }
+    $installedPath = Join-Path $WorkDir 'fleet-agent.ps1'
+    Copy-Item -LiteralPath $sourcePath -Destination $installedPath -Force
+    Unblock-File -LiteralPath $installedPath -ErrorAction SilentlyContinue
+    $powerShell = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+    $action = New-ScheduledTaskAction -Execute $powerShell -Argument ('-NoProfile -File "{0}" -RunOnce' -f $installedPath)
+    $principalName = if ($env:USERDOMAIN -and $env:USERDOMAIN -ne $env:COMPUTERNAME) { "$env:USERDOMAIN\\$env:USERNAME" } else { $env:USERNAME }
+    $principal = New-ScheduledTaskPrincipal -UserId $principalName -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+    $triggers = @(
+      (New-ScheduledTaskTrigger -AtLogOn -User $principalName),
+      (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650))
+    )
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'MakeJEasy authorized fleet heartbeat; visible in Windows Task Scheduler.' -Force | Out-Null
+    Write-AgentLog "Installed visible scheduled task '$TaskName' for $principalName."
+  }
+
+  if ($Install -or $RunOnce) {
+    Send-Heartbeat
+    Write-Output "Fleet heartbeat completed. Check $LogFile for diagnostics."
+  } elseif (-not $Uninstall) {
+    Write-Output "Usage: .\\fleet-agent.ps1 -Install | -RunOnce | -Uninstall"
+  }
+} catch {
+  try { Write-AgentLog "FATAL: $($_.Exception.Message)" } catch { }
+  Write-Error $_
+  exit 1
+}
+`;
+    }
+
+    async function generateClient() {
+      const label = document.getElementById("newDeviceLabel").value.trim();
+      if (!label) {
+        setMessage("Enter an assigned name or owner label for this PC.", true);
+        return;
+      }
+      if (!crypto.randomUUID || !crypto.getRandomValues) {
+        setMessage("Secure random generation is unavailable. Open this page over HTTPS in a modern browser.", true);
+        return;
+      }
+      const deviceId = crypto.randomUUID();
+      const randomBytes = crypto.getRandomValues(new Uint8Array(32));
+      const deviceToken = Array.from(randomBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+      setMessage("Enrolling device credential with the protected backend...", false);
+      try {
+        await apiRequest("enroll", {
+          method: "POST",
+          body: { deviceId, deviceToken, label }
+        });
+        const blob = new Blob([makeWindowsClient(deviceId, deviceToken)], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `MakeJEasy-Fleet-${deviceId.slice(0, 8)}.ps1`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        document.getElementById("newDeviceLabel").value = "";
+        setMessage(`Enrolled "${label}" and downloaded its unique Windows client. Keep the .ps1 private; it contains that PC's write-only device credential.`, false);
+        await refreshFleet(false);
+      } catch (error) {
+        setMessage(`Client enrollment/download failed: ${error.message}`, true);
       }
     }
 
-    $existingLabel = ''
-    if ($fleet.ContainsKey($deviceId) -and $fleet[$deviceId].label) {
-      $existingLabel = [string]$fleet[$deviceId].label
-    }
-
-    $fleet[$deviceId] = [PSCustomObject]@{
-      deviceId      = $deviceId
-      pcName        = $pcName
-      userName      = $userName
-      localIp       = $localIp
-      publicIp      = $pubIp
-      status        = if ($pubIp -eq 'Offline / Blocked') { 'ERROR' } else { 'OK' }
-      errorMsg      = $errDetail
-      trigger       = $triggerMode
-      lastSeenEpoch = $nowEpoch
-      lastSeenText  = $nowText
-      label         = $existingLabel
-    }
-
-    $jsonOut = $fleet | ConvertTo-Json -Depth 5
-    $b64Out  = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonOut))
-
-    $bodyObj = @{
-      message = "Heartbeat $pcName ($userName) -> $pubIp"
-      content = $b64Out
-      branch  = $branch
-    }
-    if ($sha) { $bodyObj.sha = $sha }
-
-    Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Put -Body ($bodyObj | ConvertTo-Json -Depth 4) -ContentType 'application/json' -TimeoutSec 20 | Out-Null
-    Write-Log "SUCCESS: Pushed $deviceId | Public=$pubIp | Local=$localIp"
-    break
-  } catch {
-    Write-Log "ERROR (Attempt $try): $($_.Exception.Message)"
-    Start-Sleep -Seconds 2
-  }
-}
-`.trim();
-
-      const b64Ps = encodeUtf8Base64(psScript);
-
-      const bat = [
-        "@echo off",
-        "setlocal",
-        "set \"DIR=%LOCALAPPDATA%\\MakeJEasyAgent\"",
-        "if not exist \"%DIR%\" mkdir \"%DIR%\"",
-        "set \"B64=%DIR%\\payload.txt\"",
-        "set \"PS1=%DIR%\\agent.ps1\"",
-        `echo ${b64Ps}>"%B64%"`,
-        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"$b=[IO.File]::ReadAllText('%B64%').Trim(); [IO.File]::WriteAllBytes('%PS1%', [Convert]::FromBase64String($b)); Remove-Item '%B64%' -Force\"",
-        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%PS1%\" Manual-Run",
-        "echo.",
-        "echo Done! Check log: %LOCALAPPDATA%\\MakeJEasyAgent\\agent.log",
-        "timeout /t 3 >nul",
-        "endlocal"
-      ];
-
-      return bat.join("\r\n");
-    }
-
-    function downloadBatScript() {
-      const text = generateBatText();
-      const blob = new Blob([text], { type: "application/x-bat;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "aala.bat";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      setDiag("[OK] Downloaded <strong>aala.bat</strong>. Run it once on any laptop.");
-    }
-
-    function copyBatScript() {
-      const text = generateBatText();
-      navigator.clipboard?.writeText(text).then(() => {
-        setDiag("[OK] <strong>aala.bat</strong> script copied to clipboard.");
-      });
-    }
-
-    function saveNames() {
-      localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
-    }
-
-    function addName() {
-      const nameEl = document.getElementById("nameInput");
-      const noteEl = document.getElementById("noteInput");
-      const name = nameEl.value.trim();
-      const note = noteEl.value.trim();
-      if (!name) return;
-
-      entries.unshift({ id: Date.now(), name, note });
-      saveNames();
-      nameEl.value = "";
-      noteEl.value = "";
-      renderNames();
-    }
-
-    function deleteName(id) {
-      entries = entries.filter(item => item.id !== id);
-      saveNames();
-      renderNames();
+    function loadEntries() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
     }
 
     function renderNames() {
       const query = document.getElementById("searchBox").value.trim().toLowerCase();
-      const listEl = document.getElementById("nameList");
-      const countEl = document.getElementById("itemCount");
-
-      const filtered = entries.filter(item =>
-        item.name.toLowerCase().includes(query) ||
-        (item.note || "").toLowerCase().includes(query)
-      );
-
-      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Entry" : "Entries"}`;
-
+      const list = document.getElementById("nameList");
+      const filtered = entries.filter(entry => `${entry.name} ${entry.note || ""}`.toLowerCase().includes(query));
+      document.getElementById("itemCount").textContent = `${filtered.length} ${filtered.length === 1 ? "Entry" : "Entries"}`;
+      list.replaceChildren();
       if (!filtered.length) {
-        listEl.innerHTML = `<li class="item-row" style="color:var(--text-muted);">No matching entries found.</li>`;
+        const empty = document.createElement("li");
+        empty.className = "item-row";
+        empty.textContent = "No matching entries found.";
+        list.append(empty);
         return;
       }
-
-      listEl.innerHTML = filtered.map(item => `
-        <li class="item-row">
-          <div>
-            <span class="item-name">${escapeHtml(item.name)}</span>
-            ${item.note ? `<span class="item-note">— ${escapeHtml(item.note)}</span>` : ""}
-          </div>
-          <button class="btn btn-danger btn-sm" type="button" onclick="deleteName(${item.id})">Delete</button>
-        </li>
-      `).join("");
+      for (const entry of filtered) {
+        const item = document.createElement("li");
+        item.className = "item-row";
+        const content = document.createElement("div");
+        const name = document.createElement("span");
+        name.className = "item-name";
+        name.textContent = entry.name;
+        content.append(name);
+        if (entry.note) {
+          const note = document.createElement("span");
+          note.className = "item-note";
+          note.textContent = `— ${entry.note}`;
+          content.append(note);
+        }
+        const remove = document.createElement("button");
+        remove.className = "btn btn-danger btn-sm";
+        remove.type = "button";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => {
+          entries = entries.filter(value => value.id !== entry.id);
+          localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
+          renderNames();
+        });
+        item.append(content, remove);
+        list.append(item);
+      }
     }
 
+    document.getElementById("connectButton").addEventListener("click", connectDashboard);
+    document.getElementById("dashboardToken").addEventListener("keydown", event => {
+      if (event.key === "Enter") connectDashboard();
+    });
+    document.getElementById("refreshButton").addEventListener("click", () => refreshFleet(true).catch(() => {}));
+    document.getElementById("diagnosticsButton").addEventListener("click", runDiagnostics);
+    document.getElementById("downloadClientButton").addEventListener("click", () => {
+      document.getElementById("newDeviceLabel").focus();
+      setMessage("Enter the assigned name below, then choose Enroll & Download .ps1.", false);
+    });
+    document.getElementById("generateClientButton").addEventListener("click", generateClient);
+    document.getElementById("ipSearchBox").addEventListener("input", renderFleet);
+    document.getElementById("searchBox").addEventListener("input", renderNames);
+    document.getElementById("addNameButton").addEventListener("click", () => {
+      const name = document.getElementById("nameInput").value.trim();
+      const note = document.getElementById("noteInput").value.trim();
+      if (!name) return;
+      entries.unshift({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), name, note });
+      localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
+      document.getElementById("nameInput").value = "";
+      document.getElementById("noteInput").value = "";
+      renderNames();
+    });
+
     renderNames();
-    detectBrowserIp();
-    fetchAllDevices(false);
     setInterval(() => {
-      if (!document.hidden) fetchAllDevices(false);
-    }, 20000);
+      if (dashboardToken && !document.hidden) refreshFleet(false).catch(() => {});
+    }, 30000);
   </script>
 </body>
 </html>
