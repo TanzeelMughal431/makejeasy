@@ -66,9 +66,9 @@ async function parseBody(request) {
 async function listDevices(statusStore, labelStore) {
   const { blobs } = await statusStore.list();
   const devices = await Promise.all(blobs.map(async blob => {
-    const status = await statusStore.getJSON(blob.key);
+    const status = await statusStore.get(blob.key, { type: "json" });
     if (!status || !validId(status.deviceId)) return null;
-    const labelData = await labelStore.getJSON(status.deviceId);
+    const labelData = await labelStore.get(status.deviceId, { type: "json" });
     return { ...status, label: labelData?.label || "" };
   }));
   return devices.filter(Boolean);
