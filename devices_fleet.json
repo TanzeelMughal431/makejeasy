@@ -8,9 +8,9 @@
     "status": "OK",
     "errorMsg": "None",
     "trigger": "Manual-Web-Button",
-    "lastSeenEpoch": 1797409699,
-    "lastSeenText": "16/12/2026, 13:28:19",
-    "label": "PC_ NFC"
+    "lastSeenEpoch": 1797410365,
+    "lastSeenText": "16/12/2026, 13:39:25",
+    "label": "Browser-Laptop"
   },
   "WEB_Browser-Laptop2": {
     "deviceId": "WEB_Browser-Laptop2",
