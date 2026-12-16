@@ -74,7 +74,7 @@ async function listDevices(statusStore, labelStore) {
   return devices.filter(Boolean);
 }
 
-async function runDiagnostics(statusStore, labelStore, credentialStore) {
+async function runDiagnostics(statusStore, labelStore, credentialStore, refreshStore) {
   const checks = [
     { name: "Function runtime", ok: true, detail: "Netlify Function is responding." },
     { name: "Dashboard authorization", ok: true, detail: "Dashboard token accepted." }
@@ -83,7 +83,8 @@ async function runDiagnostics(statusStore, labelStore, credentialStore) {
   for (const [name, store] of [
     ["Status storage read/write", statusStore],
     ["Owner-label storage read/write", labelStore],
-    ["Credential storage read/write", credentialStore]
+    ["Credential storage read/write", credentialStore],
+    ["Refresh-request storage read/write", refreshStore]
   ]) {
     try {
       await store.set(scratch, "diagnostic");
@@ -108,6 +109,7 @@ export default async function handler(request) {
     const statusStore = getStore("makejeasy-fleet-status");
     const labelStore = getStore("makejeasy-fleet-labels");
     const credentialStore = getStore("makejeasy-fleet-credentials");
+    const refreshStore = getStore("makejeasy-fleet-refresh");
 
     if (request.method === "GET") {
       const url = new URL(request.url);
@@ -116,7 +118,7 @@ export default async function handler(request) {
       const auth = await authorizeDashboard(request);
       if (!auth.ok) return auth.response;
       if (action === "diagnostics") {
-        const checks = await runDiagnostics(statusStore, labelStore, credentialStore);
+        const checks = await runDiagnostics(statusStore, labelStore, credentialStore, refreshStore);
         return jsonResponse({ checks });
       }
       return jsonResponse({ devices: await listDevices(statusStore, labelStore) });
@@ -125,6 +127,23 @@ export default async function handler(request) {
     if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
     const body = await parseBody(request);
     if (!body || typeof body !== "object" || Array.isArray(body)) return jsonResponse({ error: "Request body must be a JSON object." }, 400);
+
+    if (body.action === "check-refresh") {
+      if (!validId(body.deviceId)) return jsonResponse({ error: "Invalid device ID." }, 400);
+      if (!await authorizeDevice(request, credentialStore, body.deviceId)) {
+        return jsonResponse({ error: "Device authentication failed." }, 401);
+      }
+      const pendingRefresh = await refreshStore.get(body.deviceId, { type: "json" });
+      if (!pendingRefresh) return jsonResponse({ refresh: false });
+      const requestedAt = Date.parse(pendingRefresh.requestedAt || "");
+      const age = Date.now() - requestedAt;
+      if (!Number.isFinite(requestedAt) || age < -60000 || age > 5 * 60 * 1000) {
+        await refreshStore.delete(body.deviceId);
+        return jsonResponse({ refresh: false });
+      }
+      await refreshStore.delete(body.deviceId);
+      return jsonResponse({ refresh: true, requestedAt: pendingRefresh.requestedAt });
+    }
 
     if (body.action === "heartbeat") {
       if (!validId(body.deviceId)) return jsonResponse({ error: "Invalid device ID." }, 400);
@@ -161,13 +180,24 @@ export default async function handler(request) {
       await Promise.all([
         credentialStore.delete(body.deviceId),
         statusStore.delete(body.deviceId),
-        labelStore.delete(body.deviceId)
+        labelStore.delete(body.deviceId),
+        refreshStore.delete(body.deviceId)
       ]);
       return jsonResponse({ ok: true });
     }
 
     const auth = await authorizeDashboard(request);
     if (!auth.ok) return auth.response;
+
+    if (body.action === "request-refresh") {
+      const { blobs } = await credentialStore.list();
+      const deviceIds = blobs.map(blob => blob.key).filter(validId);
+      const requestedAt = new Date().toISOString();
+      await Promise.all(deviceIds.map(deviceId =>
+        refreshStore.setJSON(deviceId, { requestedAt })
+      ));
+      return jsonResponse({ requestedAt, deviceIds });
+    }
 
     if (body.action === "enroll") {
       if (!validId(body.deviceId) || typeof body.deviceToken !== "string" || !/^[0-9a-f]{64}$/i.test(body.deviceToken)) {
@@ -196,7 +226,8 @@ export default async function handler(request) {
       await Promise.all([
         credentialStore.delete(body.deviceId),
         statusStore.delete(body.deviceId),
-        labelStore.delete(body.deviceId)
+        labelStore.delete(body.deviceId),
+        refreshStore.delete(body.deviceId)
       ]);
       return jsonResponse({ ok: true });
     }

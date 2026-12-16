@@ -198,18 +198,54 @@
       return button;
     }
 
+    function sleep(milliseconds) {
+      return new Promise(resolve => window.setTimeout(resolve, milliseconds));
+    }
+
     async function refreshIps() {
       try {
         if (!await authorizeDashboard()) return;
-        showMessage("Loading latest fleet data...", false);
-        const result = await apiRequest("list");
-        const now = Date.now();
-        const devices = (Array.isArray(result.devices) ? result.devices : []).filter(device => {
-          const received = Date.parse(device.receivedAt || "");
-          return Number.isFinite(received) && now - received <= FRESH_AFTER_MS;
-        });
-        renderDevices(devices);
-        showMessage(`Updated ${new Date().toLocaleTimeString()}. Showing ${devices.length} PC(s) heard from within 35 minutes.`, false);
+        showMessage("Requesting fresh IP reports from registered PCs...", false);
+        const refreshRequest = await apiRequest("request-refresh", { method: "POST", body: {} });
+        const deviceIds = Array.isArray(refreshRequest.deviceIds) ? refreshRequest.deviceIds : [];
+        const requestedAt = Date.parse(refreshRequest.requestedAt || "");
+        let result = await apiRequest("list");
+
+        function renderFreshDevices() {
+          const now = Date.now();
+          const devices = (Array.isArray(result.devices) ? result.devices : []).filter(device => {
+            const received = Date.parse(device.receivedAt || "");
+            return Number.isFinite(received) && now - received <= FRESH_AFTER_MS;
+          });
+          renderDevices(devices);
+          return devices;
+        }
+
+        let devices = renderFreshDevices();
+        if (deviceIds.length === 0) {
+          showMessage("No enrolled PCs are available to refresh.", false);
+          return;
+        }
+
+        const deadline = Date.now() + 100000;
+        let responseCount = 0;
+        do {
+          const responded = new Set(devices
+            .filter(device => Date.parse(device.receivedAt || "") >= requestedAt)
+            .map(device => device.deviceId));
+          responseCount = deviceIds.filter(deviceId => responded.has(deviceId)).length;
+          if (responseCount === deviceIds.length || Date.now() >= deadline) break;
+
+          showMessage(`Waiting for fresh reports (agents check every 60 seconds): ${responseCount} of ${deviceIds.length} PC(s)...`, false);
+          await sleep(5000);
+          result = await apiRequest("list");
+          devices = renderFreshDevices();
+        } while (true);
+
+        const suffix = responseCount === deviceIds.length
+          ? "All enrolled PCs responded."
+          : `${deviceIds.length - responseCount} PC(s) did not respond; they may be offline.`;
+        showMessage(`Updated ${new Date().toLocaleTimeString()}. Fresh reports from ${responseCount} of ${deviceIds.length} PC(s). ${suffix}`, responseCount < deviceIds.length);
       } catch (error) {
         showMessage(`Could not load fleet data: ${error.message}`, true);
       }

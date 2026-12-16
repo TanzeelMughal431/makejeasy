@@ -30,6 +30,7 @@ internal static class MakeJEasyIPAgent
     private static readonly string LogPath = Path.Combine(InstallDirectory, "agent.log");
     private static readonly object LogLock = new object();
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+    private static string LastRefreshPollError;
 
     [STAThread]
     private static void Main(string[] args)
@@ -55,6 +56,13 @@ internal static class MakeJEasyIPAgent
             return;
         }
 
+        var executablePath = Path.GetFullPath(Process.GetCurrentProcess().MainModule.FileName);
+        if (String.Equals(executablePath, Path.GetFullPath(InstalledExecutable), StringComparison.OrdinalIgnoreCase))
+        {
+            RunOnce();
+            return;
+        }
+
         Install();
     }
 
@@ -74,7 +82,7 @@ internal static class MakeJEasyIPAgent
             var confirmation = String.Format(
                 CultureInfo.InvariantCulture,
                 "Install the MakeJEasy IP Agent for Windows user '{0}'?\n\n" +
-                "It will send this PC name, Windows user name, and public IPv4 to your configured fleet backend at each sign-in and every 30 minutes while you are signed in.\n\n" +
+                "It will send this PC name, Windows user name, and public IPv4 to your configured fleet backend immediately, at each sign-in, and every 30 minutes while you are signed in. It checks for dashboard refresh requests every 60 seconds.\n\n" +
                 "The scheduled task is visible as '{1}'. Run MakeJEasyIPAgent.exe Uninstall to remove it.",
                 Environment.UserName,
                 TaskName);
@@ -89,6 +97,7 @@ internal static class MakeJEasyIPAgent
             var destinationFullPath = Path.GetFullPath(InstalledExecutable);
             if (!String.Equals(sourceFullPath, destinationFullPath, StringComparison.OrdinalIgnoreCase))
             {
+                StopInstalledAgentInstances();
                 File.Copy(sourceFullPath, destinationFullPath, true);
             }
 
@@ -116,6 +125,46 @@ internal static class MakeJEasyIPAgent
         {
             ShowFailure("Setup failed", ex);
         }
+    }
+
+    private static void StopInstalledAgentInstances()
+    {
+        var currentProcessId = Process.GetCurrentProcess().Id;
+        var installedPath = Path.GetFullPath(InstalledExecutable);
+        foreach (var process in Process.GetProcessesByName("MakeJEasyIPAgent"))
+        {
+            using (process)
+            {
+                if (process.Id == currentProcessId) continue;
+
+                string processPath;
+                try
+                {
+                    processPath = process.MainModule.FileName;
+                }
+                catch (Exception ex)
+                {
+                    if (process.HasExited) continue;
+                    throw new InvalidOperationException(
+                        "Could not verify a running MakeJEasyIPAgent process before updating the executable.",
+                        ex);
+                }
+
+                if (!String.Equals(Path.GetFullPath(processPath), installedPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                process.Kill();
+                if (!process.WaitForExit(5000))
+                {
+                    throw new InvalidOperationException("The previous MakeJEasyIPAgent process did not stop in time.");
+                }
+                WriteLog("Stopped the previous agent process before updating the executable.");
+            }
+        }
+
+        Thread.Sleep(250);
     }
 
     private static string CreateTaskArguments()
@@ -149,10 +198,16 @@ internal static class MakeJEasyIPAgent
                 }
 
                 WriteLog("Background loop started for " + Environment.MachineName + ".");
+                RunHeartbeat(config);
+                var nextHeartbeatUtc = DateTime.UtcNow.AddMinutes(30);
                 while (true)
                 {
-                    RunHeartbeat(config);
-                    Thread.Sleep(TimeSpan.FromMinutes(30));
+                    Thread.Sleep(TimeSpan.FromMinutes(1));
+                    if (CheckRefreshRequested(config) || DateTime.UtcNow >= nextHeartbeatUtc)
+                    {
+                        RunHeartbeat(config);
+                        nextHeartbeatUtc = DateTime.UtcNow.AddMinutes(30);
+                    }
                 }
             }
         }
@@ -166,6 +221,42 @@ internal static class MakeJEasyIPAgent
             {
                 EventLog.WriteEntry("Application", "MakeJEasyIPAgent failed: " + ex, EventLogEntryType.Error);
             }
+        }
+    }
+
+    private static bool CheckRefreshRequested(AgentConfig config)
+    {
+        var request = new Dictionary<string, object>
+        {
+            { "action", "check-refresh" },
+            { "deviceId", config.DeviceId }
+        };
+
+        try
+        {
+            var response = PostJson(config.ApiUrl, config.DeviceToken, Json.Serialize(request), 15000);
+            var result = Json.Deserialize<Dictionary<string, object>>(response);
+            if (result == null || !result.ContainsKey("refresh"))
+            {
+                throw new InvalidDataException("Fleet backend returned an invalid refresh response.");
+            }
+
+            var refresh = Convert.ToBoolean(result["refresh"], CultureInfo.InvariantCulture);
+            if (LastRefreshPollError != null)
+            {
+                WriteLog("Refresh request polling recovered.");
+                LastRefreshPollError = null;
+            }
+            return refresh;
+        }
+        catch (Exception ex)
+        {
+            if (!String.Equals(LastRefreshPollError, ex.Message, StringComparison.Ordinal))
+            {
+                WriteLog("Refresh request poll failed: " + ex.Message);
+                LastRefreshPollError = ex.Message;
+            }
+            return false;
         }
     }
 
@@ -366,7 +457,7 @@ internal static class MakeJEasyIPAgent
         }
     }
 
-    private static void PostJson(string url, string token, string json, int timeoutMilliseconds)
+    private static string PostJson(string url, string token, string json, int timeoutMilliseconds)
     {
         var request = (HttpWebRequest)WebRequest.Create(url);
         request.Method = "POST";
@@ -388,7 +479,7 @@ internal static class MakeJEasyIPAgent
             using (var response = (HttpWebResponse)request.GetResponse())
             using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
             {
-                reader.ReadToEnd();
+                return reader.ReadToEnd();
             }
         }
         catch (WebException ex)
