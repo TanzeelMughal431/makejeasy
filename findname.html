@@ -24,7 +24,7 @@
 
     <details class="card" id="accessDetails">
       <summary>Private dashboard access</summary>
-      <p class="helper">Enter the value of Netlify variable proxctl (a private random secret of at least 32 characters). It stays in memory for this page only.</p>
+      <p class="helper">Enter the value of Netlify variable proxctl (at least 32 characters). Saved locally in this browser so you don't have to re-enter it.</p>
       <div class="row">
         <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Private dashboard secret" aria-label="Private dashboard secret" />
       </div>
@@ -51,7 +51,28 @@
   <script>
     const API_PATH = "/.netlify/functions/fleet";
     const FRESH_AFTER_MS = 35 * 60 * 1000;
+    const TOKEN_STORAGE_KEY = "makejeasy_proxctl_token";
     let dashboardToken = "";
+
+    function loadSavedToken() {
+      const input = document.getElementById("dashboardToken");
+      const saved = (localStorage.getItem(TOKEN_STORAGE_KEY) || "").trim();
+      if (saved) {
+        dashboardToken = saved;
+        if (input) input.value = saved;
+      }
+      return dashboardToken;
+    }
+
+    function saveToken(value) {
+      const cleaned = (value || "").trim();
+      dashboardToken = cleaned;
+      if (cleaned) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, cleaned);
+      } else {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    }
 
     function showMessage(message, isError) {
       const element = document.getElementById("message");
@@ -84,8 +105,14 @@
     }
 
     function authorizeDashboard() {
-      dashboardToken = document.getElementById("dashboardToken").value.trim();
-      if (dashboardToken) return true;
+      const inputValue = document.getElementById("dashboardToken").value.trim();
+      if (inputValue) {
+        saveToken(inputValue);
+        return true;
+      }
+      const saved = loadSavedToken();
+      if (saved) return true;
+
       document.getElementById("accessDetails").open = true;
       document.getElementById("dashboardToken").focus();
       showMessage("Enter the value of Netlify variable proxctl under Private dashboard access, then try again.", true);
@@ -104,7 +131,7 @@
 
     async function setupAgent() {
       try {
-        if (!await authorizeDashboard()) return;
+        if (!authorizeDashboard()) return;
         const label = window.prompt("Enter a label for this PC:", "Windows PC");
         if (!label || !label.trim()) return;
         if (!crypto.randomUUID || !crypto.getRandomValues) {
@@ -204,7 +231,7 @@
 
     async function refreshIps() {
       try {
-        if (!await authorizeDashboard()) return;
+        if (!authorizeDashboard()) return;
         showMessage("Requesting fresh IP reports from registered PCs...", false);
         const refreshRequest = await apiRequest("request-refresh", { method: "POST", body: {} });
         const deviceIds = Array.isArray(refreshRequest.deviceIds) ? refreshRequest.deviceIds : [];
@@ -251,8 +278,17 @@
       }
     }
 
+    document.getElementById("dashboardToken").addEventListener("change", (event) => {
+      saveToken(event.target.value);
+    });
     document.getElementById("setupButton").addEventListener("click", setupAgent);
     document.getElementById("refreshButton").addEventListener("click", refreshIps);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (loadSavedToken()) {
+        refreshIps();
+      }
+    });
   </script>
 </body>
 </html>
