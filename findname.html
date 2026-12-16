@@ -24,9 +24,9 @@
 
     <details class="card" id="accessDetails">
       <summary>Private dashboard access</summary>
-      <p class="helper">Enter the Netlify DASHBOARD_TOKEN. It stays in memory for this page only.</p>
+      <p class="helper">Enter the value of Netlify variable proxctl (a private random secret of at least 32 characters). It stays in memory for this page only.</p>
       <div class="row">
-        <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Dashboard token" aria-label="Dashboard token" />
+        <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Private dashboard secret" aria-label="Private dashboard secret" />
       </div>
     </details>
 
@@ -88,7 +88,7 @@
       if (dashboardToken) return true;
       document.getElementById("accessDetails").open = true;
       document.getElementById("dashboardToken").focus();
-      showMessage("Enter the Netlify DASHBOARD_TOKEN under Private dashboard access, then try again.", true);
+      showMessage("Enter the value of Netlify variable proxctl under Private dashboard access, then try again.", true);
       return false;
     }
 

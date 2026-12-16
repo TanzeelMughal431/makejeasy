@@ -32,17 +32,17 @@ function validText(value, maxLength) {
 }
 
 async function authorizeDashboard(request) {
-  const expected = (process.env.DASHBOARD_TOKEN || "").trim();
+  const expected = (process.env.proxctl || "").trim();
   if (!expected) {
-    return { ok: false, response: jsonResponse({ error: "Netlify environment variable DASHBOARD_TOKEN is missing. Set the exact key and redeploy." }, 503) };
+    return { ok: false, response: jsonResponse({ error: "Netlify environment variable proxctl is missing. Set the exact key and redeploy." }, 503) };
   }
   if (expected.length < 32) {
-    return { ok: false, response: jsonResponse({ error: "DASHBOARD_TOKEN is too short. Use a random secret of at least 32 characters and redeploy." }, 503) };
+    return { ok: false, response: jsonResponse({ error: "The Netlify variable proxctl must contain a random secret of at least 32 characters. Update its value and redeploy." }, 503) };
   }
   const authorization = request.headers.get("authorization") || "";
   const provided = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!equalSecret(provided, expected)) {
-    return { ok: false, response: jsonResponse({ error: "Dashboard authentication failed. Check DASHBOARD_TOKEN." }, 401) };
+    return { ok: false, response: jsonResponse({ error: "Dashboard authentication failed. Check the value configured for Netlify variable proxctl." }, 401) };
   }
   return { ok: true };
 }
