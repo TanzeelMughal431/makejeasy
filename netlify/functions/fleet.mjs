@@ -32,9 +32,12 @@ function validText(value, maxLength) {
 }
 
 async function authorizeDashboard(request) {
-  const expected = process.env.DASHBOARD_TOKEN;
-  if (!expected || expected.length < 32) {
-    return { ok: false, response: jsonResponse({ error: "Backend configuration fault: set DASHBOARD_TOKEN to a random secret of at least 32 characters in Netlify." }, 503) };
+  const expected = (process.env.DASHBOARD_TOKEN || "").trim();
+  if (!expected) {
+    return { ok: false, response: jsonResponse({ error: "Netlify environment variable DASHBOARD_TOKEN is missing. Set the exact key and redeploy." }, 503) };
+  }
+  if (expected.length < 32) {
+    return { ok: false, response: jsonResponse({ error: "DASHBOARD_TOKEN is too short. Use a random secret of at least 32 characters and redeploy." }, 503) };
   }
   const authorization = request.headers.get("authorization") || "";
   const provided = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";

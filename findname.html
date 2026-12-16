@@ -22,6 +22,14 @@
       </div>
     </header>
 
+    <details class="card" id="accessDetails">
+      <summary>Private dashboard access</summary>
+      <p class="helper">Enter the Netlify DASHBOARD_TOKEN. It stays in memory for this page only.</p>
+      <div class="row">
+        <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Dashboard token" aria-label="Dashboard token" />
+      </div>
+    </details>
+
     <section class="card">
       <p class="helper" id="message" role="status" aria-live="polite">Choose Setup to enroll a PC, or refresh to load the latest fleet data.</p>
       <div class="table-wrap">
@@ -75,18 +83,13 @@
       return payload;
     }
 
-    async function authorizeDashboard() {
+    function authorizeDashboard() {
+      dashboardToken = document.getElementById("dashboardToken").value.trim();
       if (dashboardToken) return true;
-      const entered = window.prompt("Enter your Netlify DASHBOARD_TOKEN. It stays in memory for this page only.");
-      if (!entered || !entered.trim()) return false;
-      dashboardToken = entered.trim();
-      try {
-        await apiRequest("list");
-        return true;
-      } catch (error) {
-        dashboardToken = "";
-        throw error;
-      }
+      document.getElementById("accessDetails").open = true;
+      document.getElementById("dashboardToken").focus();
+      showMessage("Enter the Netlify DASHBOARD_TOKEN under Private dashboard access, then try again.", true);
+      return false;
     }
 
     function addDownload(url, filename) {
