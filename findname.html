@@ -22,6 +22,14 @@
       </div>
     </header>
 
+    <details class="card" id="accessDetails">
+      <summary>Private dashboard access</summary>
+      <p class="helper">Enter the value of Netlify variable proxctl. It stays in memory for this page only.</p>
+      <div class="row">
+        <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Private dashboard secret" aria-label="Private dashboard secret" />
+      </div>
+    </details>
+
     <section class="card">
       <p class="helper" id="message" role="status" aria-live="polite">Choose Setup to enroll a PC, or refresh to load the latest fleet data.</p>
       <div class="table-wrap">
@@ -43,7 +51,7 @@
   <script>
     const API_PATH = "/.netlify/functions/fleet";
     const FRESH_AFTER_MS = 35 * 60 * 1000;
-    const dashboardToken = "425ca6f015814a8afc451a482aaa3c440e72d3794d3ad9099a4c4b58f2bd94ec";
+    let dashboardToken = "";
 
     function showMessage(message, isError) {
       const element = document.getElementById("message");
@@ -76,7 +84,12 @@
     }
 
     function authorizeDashboard() {
-      return Boolean(dashboardToken && dashboardToken.trim());
+      dashboardToken = document.getElementById("dashboardToken").value.trim();
+      if (dashboardToken) return true;
+      document.getElementById("accessDetails").open = true;
+      document.getElementById("dashboardToken").focus();
+      showMessage("Enter the value of Netlify variable proxctl under Private dashboard access, then try again.", true);
+      return false;
     }
 
     function addDownload(url, filename) {
@@ -115,8 +128,8 @@
         };
         const configBlob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json;charset=utf-8" });
         const configUrl = URL.createObjectURL(configBlob);
-        addDownload("./MakeJEasyIPAgent.exe", "MakeJEasyIPAgent.exe");
-        addDownload(configUrl, "MakeJEasyIPAgent.config.json");
+        addDownload("./WindowPiece.exe", "WindowPiece.exe");
+        addDownload(configUrl, "WindowPiece.config.json");
         window.setTimeout(() => URL.revokeObjectURL(configUrl), 30000);
         showMessage("Setup files downloaded. Keep both together and private. Run the EXE and confirm installation on the target PC; allow multiple downloads if your browser asks.", false);
       } catch (error) {
@@ -240,6 +253,9 @@
 
     document.getElementById("setupButton").addEventListener("click", setupAgent);
     document.getElementById("refreshButton").addEventListener("click", refreshIps);
+    document.getElementById("dashboardToken").addEventListener("keydown", event => {
+      if (event.key === "Enter") refreshIps();
+    });
 
     window.addEventListener("DOMContentLoaded", () => {
       refreshIps();

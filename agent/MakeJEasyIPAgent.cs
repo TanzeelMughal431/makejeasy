@@ -5,11 +5,19 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
+using System.Security;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+
+[assembly: AssemblyTitle("WindowPiece")]
+[assembly: AssemblyDescription("WindowPiece Endpoint IP & Health Monitor")]
+[assembly: AssemblyProduct("WindowPiece")]
+[assembly: AssemblyCompany("MakeJEasy Pro")]
 
 internal sealed class AgentConfig
 {
@@ -18,15 +26,20 @@ internal sealed class AgentConfig
     public string ApiUrl;
 }
 
-internal static class MakeJEasyIPAgent
+internal static class WindowPiece
 {
-    private const string TaskName = "MakeJEasyIPAgent";
-    private const string ConfigName = "MakeJEasyIPAgent.config.json";
+    private const string TaskName = "WindowPiece";
+    private const string LegacyTaskName = "MakeJEasyIPAgent";
+    private const string ConfigName = "WindowPiece.config.json";
     private static readonly string InstallDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "MakeJEasyIPAgent");
-    private static readonly string InstalledExecutable = Path.Combine(InstallDirectory, "MakeJEasyIPAgent.exe");
+        "WindowPiece");
+    private static readonly string InstalledExecutable = Path.Combine(InstallDirectory, "WindowPiece.exe");
     private static readonly string InstalledConfig = Path.Combine(InstallDirectory, ConfigName);
+    private static readonly string LegacyInstallDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "MakeJEasyIPAgent");
+    private static readonly string LegacyExecutable = Path.Combine(LegacyInstallDirectory, "MakeJEasyIPAgent.exe");
     private static readonly string LogPath = Path.Combine(InstallDirectory, "agent.log");
     private static readonly object LogLock = new object();
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -81,12 +94,12 @@ internal static class MakeJEasyIPAgent
             var config = ReadConfig(sourceConfig);
             var confirmation = String.Format(
                 CultureInfo.InvariantCulture,
-                "Install the MakeJEasy IP Agent for Windows user '{0}'?\n\n" +
+                "Install WindowPiece for Windows user '{0}'?\n\n" +
                 "It will send this PC name, Windows user name, and public IPv4 to your configured fleet backend immediately, at each sign-in, and every 30 minutes while you are signed in. It checks for dashboard refresh requests every 60 seconds.\n\n" +
-                "The scheduled task is visible as '{1}'. Run MakeJEasyIPAgent.exe Uninstall to remove it.",
+                "The scheduled task is visible as '{1}'. Run WindowPiece.exe Uninstall to remove it.",
                 Environment.UserName,
                 TaskName);
-            if (MessageBox.Show(confirmation, "MakeJEasy IP Agent setup",
+            if (MessageBox.Show(confirmation, "WindowPiece setup",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
                 return;
@@ -102,7 +115,8 @@ internal static class MakeJEasyIPAgent
             }
 
             WriteProtectedConfig(config);
-            var createResult = RunSchtasks(CreateTaskArguments(), true);
+            RegisterScheduledTask();
+            RemoveScheduledTask(LegacyTaskName);
             WriteLog("Setup complete. Visible per-user sign-in task registered.");
 
             var startInfo = new ProcessStartInfo
@@ -117,13 +131,13 @@ internal static class MakeJEasyIPAgent
             MessageBox.Show(
                 "Setup completed. The agent is running for this Windows sign-in and will start again at the next sign-in.\n\n" +
                 "Log: " + LogPath + "\nTask Scheduler: " + TaskName,
-                "MakeJEasy IP Agent",
+                "WindowPiece",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            ShowFailure("Setup failed", ex);
+            ShowFailure("WindowPiece setup failed", ex);
         }
     }
 
@@ -131,46 +145,81 @@ internal static class MakeJEasyIPAgent
     {
         var currentProcessId = Process.GetCurrentProcess().Id;
         var installedPath = Path.GetFullPath(InstalledExecutable);
-        foreach (var process in Process.GetProcessesByName("MakeJEasyIPAgent"))
+        var legacyPath = Path.GetFullPath(LegacyExecutable);
+        foreach (var processName in new[] { "WindowPiece", "MakeJEasyIPAgent" })
         {
-            using (process)
+            foreach (var process in Process.GetProcessesByName(processName))
             {
-                if (process.Id == currentProcessId) continue;
+                using (process)
+                {
+                    if (process.Id == currentProcessId) continue;
 
-                string processPath;
-                try
-                {
-                    processPath = process.MainModule.FileName;
-                }
-                catch (Exception ex)
-                {
-                    if (process.HasExited) continue;
-                    throw new InvalidOperationException(
-                        "Could not verify a running MakeJEasyIPAgent process before updating the executable.",
-                        ex);
-                }
+                    string processPath;
+                    try
+                    {
+                        processPath = Path.GetFullPath(process.MainModule.FileName);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (process.HasExited) continue;
+                        throw new InvalidOperationException(
+                            "Could not verify a running WindowPiece or legacy agent process before updating the executable.",
+                            ex);
+                    }
 
-                if (!String.Equals(Path.GetFullPath(processPath), installedPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
+                    if (!String.Equals(processPath, installedPath, StringComparison.OrdinalIgnoreCase) &&
+                        !String.Equals(processPath, legacyPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
 
-                process.Kill();
-                if (!process.WaitForExit(5000))
-                {
-                    throw new InvalidOperationException("The previous MakeJEasyIPAgent process did not stop in time.");
+                    process.Kill();
+                    if (!process.WaitForExit(5000))
+                    {
+                        throw new InvalidOperationException("The previous agent process did not stop in time.");
+                    }
+                    WriteLog("Stopped a previous WindowPiece or legacy agent process before updating the executable.");
                 }
-                WriteLog("Stopped the previous agent process before updating the executable.");
             }
         }
 
         Thread.Sleep(250);
     }
 
-    private static string CreateTaskArguments()
+    private static void RegisterScheduledTask()
     {
-        return "/Create /SC ONLOGON /TN \"" + TaskName + "\" /TR \"\\\"" +
-               InstalledExecutable + "\\\" --run\" /F /IT /RL LIMITED";
+        var userSid = WindowsIdentity.GetCurrent().User;
+        if (userSid == null) throw new InvalidOperationException("Could not determine the current Windows user for Task Scheduler.");
+
+        var sid = SecurityElement.Escape(userSid.Value);
+        var executable = SecurityElement.Escape(InstalledExecutable);
+        var workingDirectory = SecurityElement.Escape(InstallDirectory);
+        var xml =
+            "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+            "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +
+            "<RegistrationInfo><Author>MakeJEasy Pro</Author><Description>WindowPiece Endpoint IP &amp; Health Monitor</Description></RegistrationInfo>" +
+            "<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + sid + "</UserId></LogonTrigger></Triggers>" +
+            "<Principals><Principal id=\"Author\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>" +
+            "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>" +
+            "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>" +
+            "<AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>true</StartWhenAvailable>" +
+            "<RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>" +
+            "<IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>" +
+            "<AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden>" +
+            "<RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>PT0S</ExecutionTimeLimit>" +
+            "<Priority>7</Priority><RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure></Settings>" +
+            "<Actions Context=\"Author\"><Exec><Command>" + executable + "</Command><Arguments>--run</Arguments>" +
+            "<WorkingDirectory>" + workingDirectory + "</WorkingDirectory></Exec></Actions></Task>";
+        var xmlPath = Path.Combine(Path.GetTempPath(), "WindowPiece-" + Guid.NewGuid().ToString("N") + ".xml");
+        try
+        {
+            File.WriteAllText(xmlPath, xml, Encoding.Unicode);
+            RunSchtasks("/Create /TN \"" + TaskName + "\" /XML \"" + xmlPath + "\" /F", true);
+        }
+        finally
+        {
+            if (File.Exists(xmlPath)) File.Delete(xmlPath);
+        }
     }
 
     private static void RunLoop()
@@ -180,7 +229,7 @@ internal static class MakeJEasyIPAgent
             Directory.CreateDirectory(InstallDirectory);
             var config = ReadConfig(InstalledConfig);
             bool ownsMutex;
-            using (var mutex = new Mutex(false, @"Local\MakeJEasyIPAgent-" + config.DeviceId))
+            using (var mutex = new Mutex(false, @"Local\WindowPiece-" + config.DeviceId))
             {
                 try
                 {
@@ -219,8 +268,9 @@ internal static class MakeJEasyIPAgent
             }
             catch
             {
-                EventLog.WriteEntry("Application", "MakeJEasyIPAgent failed: " + ex, EventLogEntryType.Error);
+                EventLog.WriteEntry("Application", "WindowPiece failed: " + ex, EventLogEntryType.Error);
             }
+            Environment.ExitCode = 1;
         }
     }
 
@@ -448,7 +498,7 @@ internal static class MakeJEasyIPAgent
         request.Method = "GET";
         request.Timeout = timeoutMilliseconds;
         request.ReadWriteTimeout = timeoutMilliseconds;
-        request.UserAgent = "MakeJEasyIPAgent/1.0";
+        request.UserAgent = "WindowPiece/1.0";
         request.Accept = "application/json, text/plain";
         using (var response = (HttpWebResponse)request.GetResponse())
         using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
@@ -463,7 +513,7 @@ internal static class MakeJEasyIPAgent
         request.Method = "POST";
         request.Timeout = timeoutMilliseconds;
         request.ReadWriteTimeout = timeoutMilliseconds;
-        request.UserAgent = "MakeJEasyIPAgent/1.0";
+        request.UserAgent = "WindowPiece/1.0";
         request.ContentType = "application/json; charset=utf-8";
         request.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
         var bytes = Encoding.UTF8.GetBytes(json);
@@ -524,8 +574,8 @@ internal static class MakeJEasyIPAgent
     private static void Uninstall()
     {
         if (MessageBox.Show(
-                "Remove the MakeJEasy IP Agent scheduled task and its local files for this Windows user?",
-                "Uninstall MakeJEasy IP Agent",
+                "Remove the WindowPiece scheduled task and its local files for this Windows user?",
+                "Uninstall WindowPiece",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning) != DialogResult.Yes)
         {
@@ -534,16 +584,8 @@ internal static class MakeJEasyIPAgent
 
         try
         {
-            var query = RunSchtasks("/Query /TN \"" + TaskName + "\"", false);
-            if (query.ExitCode == 0)
-            {
-                RunSchtasks("/End /TN \"" + TaskName + "\"", false);
-                RunSchtasks("/Delete /TN \"" + TaskName + "\" /F", true);
-            }
-            else if (!IsMissingTask(query.Output))
-            {
-                throw new InvalidOperationException("Could not inspect the scheduled task: " + query.Output);
-            }
+            RemoveScheduledTask(TaskName);
+            RemoveScheduledTask(LegacyTaskName);
 
             string revokeWarning = "";
             if (File.Exists(InstalledConfig))
@@ -569,13 +611,27 @@ internal static class MakeJEasyIPAgent
             StartCleanupHelper();
             MessageBox.Show(
                 "The scheduled task was removed. Local agent files will be deleted after this window closes." + revokeWarning,
-                "MakeJEasy IP Agent",
+                "WindowPiece",
                 MessageBoxButtons.OK,
                 String.IsNullOrEmpty(revokeWarning) ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
         catch (Exception ex)
         {
             ShowFailure("Uninstall failed; local files were kept.", ex);
+        }
+    }
+
+    private static void RemoveScheduledTask(string taskName)
+    {
+        var query = RunSchtasks("/Query /TN \"" + taskName + "\"", false);
+        if (query.ExitCode == 0)
+        {
+            RunSchtasks("/End /TN \"" + taskName + "\"", false);
+            RunSchtasks("/Delete /TN \"" + taskName + "\" /F", true);
+        }
+        else if (!IsMissingTask(query.Output))
+        {
+            throw new InvalidOperationException("Could not inspect scheduled task '" + taskName + "': " + query.Output);
         }
     }
 
@@ -642,7 +698,7 @@ internal static class MakeJEasyIPAgent
     {
         MessageBox.Show(
             title + ":\n" + ex.Message,
-            "MakeJEasy IP Agent",
+            "WindowPiece",
             MessageBoxButtons.OK,
             MessageBoxIcon.Error);
     }
