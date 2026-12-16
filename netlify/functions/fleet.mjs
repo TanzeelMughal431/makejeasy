@@ -150,6 +150,19 @@ export default async function handler(request) {
       return jsonResponse({ ok: true, receivedAt });
     }
 
+    if (body.action === "unregister") {
+      if (!validId(body.deviceId)) return jsonResponse({ error: "Invalid device ID." }, 400);
+      if (!await authorizeDevice(request, credentialStore, body.deviceId)) {
+        return jsonResponse({ error: "Device authentication failed; backend record was not removed." }, 401);
+      }
+      await Promise.all([
+        credentialStore.delete(body.deviceId),
+        statusStore.delete(body.deviceId),
+        labelStore.delete(body.deviceId)
+      ]);
+      return jsonResponse({ ok: true });
+    }
+
     const auth = await authorizeDashboard(request);
     if (!auth.ok) return auth.response;
 

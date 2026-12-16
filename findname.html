@@ -3,133 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fleet IP Monitor — MakeJEasy Pro</title>
+  <title>Windows IP Dashboard — MakeJEasy Pro</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <main class="container">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark">FN</div>
+        <div class="brand-mark">IP</div>
         <div>
-          <h1>Multi-PC Live IP &amp; RDP Fleet Monitor</h1>
-          <p class="subtitle">Heartbeat, public and local IPv4, owner labels, and Windows client diagnostics</p>
+          <h1>Windows IP Dashboard</h1>
+          <p class="subtitle">System user and current RDP public IPv4</p>
         </div>
       </div>
-      <a class="btn btn-outline" href="index.html">Back to Home</a>
+      <div class="row" style="margin-bottom: 0;">
+        <button class="btn btn-outline" id="setupButton" type="button">Setup</button>
+        <button class="btn btn-gold" id="refreshButton" type="button">Get / Refresh IPs</button>
+      </div>
     </header>
 
     <section class="card">
-      <div class="card-title">
-        <h2>Dashboard Access</h2>
-        <span class="pill" id="connectionState">Not connected</span>
-      </div>
-      <p class="helper">Enter the dashboard token configured in Netlify. It is kept in memory only for this page session and is never included in the Windows client.</p>
-      <div class="row">
-        <input class="flex-1" id="dashboardToken" type="password" autocomplete="off" placeholder="Netlify DASHBOARD_TOKEN" aria-label="Dashboard access token" />
-        <button class="btn btn-gold" id="connectButton" type="button">Connect</button>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <h2>Fleet Status &amp; Diagnostics</h2>
-        <div class="row" style="margin-bottom: 0;">
-          <button class="btn btn-outline btn-sm" id="diagnosticsButton" type="button">Run Fault Check / Diagnostics</button>
-          <button class="btn btn-gold" id="refreshButton" type="button">Refresh All PCs Now</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="pill" id="statTotal">Total PCs: 0</span>
-        <span class="pill" id="statOnline">Online: 0</span>
-        <span class="pill" id="statOffline">Offline: 0</span>
-        <span class="pill" id="statErrors">Errors: 0</span>
-        <span class="pill" id="lastSyncBadge">Not synced</span>
-      </div>
-      <p class="helper" id="diagOutput" role="status" aria-live="polite">Connect to the fleet backend to load registered PCs or run diagnostics.</p>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <h2>Registered Windows PCs</h2>
-        <button class="btn btn-outline btn-sm" id="downloadClientButton" type="button">Generate Windows Client</button>
-      </div>
-      <p class="helper">ONLINE means a successful heartbeat within 35 minutes. ERROR means the latest received heartbeat reported a fault. A PC that cannot reach the backend cannot report its current fault; its local log records that failure and the dashboard eventually marks it OFFLINE.</p>
-      <div class="row">
-        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Search label, PC, user, IP, or status..." aria-label="Search fleet" />
-      </div>
+      <p class="helper" id="message" role="status" aria-live="polite">Choose Setup to enroll a PC, or refresh to load the latest fleet data.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Status</th>
-              <th>Assigned Name / Owner</th>
-              <th>PC / Windows User</th>
-              <th>Public IPv4 (RDP)</th>
-              <th>Local IPv4</th>
-              <th>Last Heartbeat / Diagnostics</th>
+              <th>System User (PC Name)</th>
+              <th>RDP Public IPv4 Address</th>
             </tr>
           </thead>
-          <tbody id="ipTableBody">
-            <tr><td colspan="6" style="color: var(--text-muted);">Connect to load fleet data.</td></tr>
+          <tbody id="deviceRows">
+            <tr><td colspan="2" style="color: var(--text-muted);">No data loaded.</td></tr>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <h2>Generate a Client for a New PC</h2>
-      </div>
-      <p class="helper">Create a unique, revocable device credential and download a transparent PowerShell client. Run it once on a PC you administer; it installs a visible per-user scheduled task and writes diagnostics to <code>%LOCALAPPDATA%\MakeJEasyAgent\agent.log</code>.</p>
-      <div class="row">
-        <input class="flex-1" id="newDeviceLabel" type="text" maxlength="80" placeholder="Assigned name / owner label (e.g. Finance laptop)" aria-label="New device assigned name" />
-        <button class="btn btn-outline" id="generateClientButton" type="button">Enroll &amp; Download .ps1</button>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <h2>Quick Name &amp; Note Directory</h2>
-        <span class="pill" id="itemCount">0 Entries</span>
-      </div>
-      <div class="row">
-        <input class="flex-1" id="searchBox" type="search" placeholder="Search saved names or notes..." aria-label="Search saved entries" />
-      </div>
-      <div class="row">
-        <input class="flex-1" id="nameInput" type="text" maxlength="120" placeholder="Enter name or label..." aria-label="Entry name" />
-        <input class="flex-1" id="noteInput" type="text" maxlength="300" placeholder="Optional note..." aria-label="Entry note" />
-        <button class="btn btn-gold" id="addNameButton" type="button">Add Entry</button>
-      </div>
-      <ul class="item-list" id="nameList"></ul>
-      <p class="helper">These quick notes remain in this browser only.</p>
     </section>
   </main>
 
   <script>
     const API_PATH = "/.netlify/functions/fleet";
-    const OFFLINE_AFTER_MS = 35 * 60 * 1000;
-    const NAMES_KEY = "makejeasy_findname_entries_v3";
+    const FRESH_AFTER_MS = 35 * 60 * 1000;
     let dashboardToken = "";
-    let fleet = [];
-    let isSyncing = false;
-    let entries = loadEntries();
 
-    function escapeHtml(value) {
-      return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      })[char]);
-    }
-
-    function setMessage(message, isError) {
-      const output = document.getElementById("diagOutput");
-      output.textContent = message;
-      output.style.color = isError ? "var(--danger-text)" : "var(--gold-light)";
-      output.style.whiteSpace = "pre-line";
+    function showMessage(message, isError) {
+      const element = document.getElementById("message");
+      element.textContent = message;
+      element.style.color = isError ? "var(--danger-text)" : "var(--text-muted)";
     }
 
     async function apiRequest(action, options = {}) {
-      if (!dashboardToken) throw new Error("Connect with the dashboard token first.");
+      if (!dashboardToken) throw new Error("Dashboard access was not authorized.");
       const method = options.method || "GET";
       const url = method === "GET" ? `${API_PATH}?action=${encodeURIComponent(action)}` : API_PATH;
       const response = await fetch(url, {
@@ -141,6 +64,7 @@
         ...(options.body ? { body: JSON.stringify({ action, ...options.body }) } : {}),
         ...(method === "GET" ? { cache: "no-store" } : {})
       });
+
       let payload;
       try {
         payload = await response.json();
@@ -151,441 +75,145 @@
       return payload;
     }
 
-    async function connectDashboard() {
-      dashboardToken = document.getElementById("dashboardToken").value.trim();
-      if (!dashboardToken) {
-        setMessage("Enter the Netlify dashboard token.", true);
-        return;
-      }
-      document.getElementById("connectionState").textContent = "Connecting...";
+    async function authorizeDashboard() {
+      if (dashboardToken) return true;
+      const entered = window.prompt("Enter your Netlify DASHBOARD_TOKEN. It stays in memory for this page only.");
+      if (!entered || !entered.trim()) return false;
+      dashboardToken = entered.trim();
       try {
-        await refreshFleet(false);
-        document.getElementById("connectionState").textContent = "Connected";
-        setMessage("Connected to the protected fleet backend.", false);
+        await apiRequest("list");
+        return true;
       } catch (error) {
         dashboardToken = "";
-        document.getElementById("connectionState").textContent = "Not connected";
-        setMessage(`Connection failed: ${error.message}`, true);
-      }
-    }
-
-    async function refreshFleet(manual) {
-      if (isSyncing) return;
-      isSyncing = true;
-      document.getElementById("lastSyncBadge").textContent = "Refreshing...";
-      try {
-        const result = await apiRequest("list");
-        fleet = Array.isArray(result.devices) ? result.devices : [];
-        renderFleet();
-        document.getElementById("lastSyncBadge").textContent = `Synced ${new Date().toLocaleTimeString()}`;
-        if (manual) setMessage(`Refresh complete: ${fleet.length} registered PC(s).`, false);
-      } catch (error) {
-        document.getElementById("lastSyncBadge").textContent = "Sync failed";
-        if (manual) setMessage(`Fleet refresh failed: ${error.message}`, true);
         throw error;
-      } finally {
-        isSyncing = false;
       }
     }
 
-    async function runDiagnostics() {
-      setMessage("Testing dashboard-to-backend connectivity, authorization, and storage read/write permissions...", false);
+    function addDownload(url, filename) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.rel = "noopener";
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }
+
+    async function setupAgent() {
       try {
-        const result = await apiRequest("diagnostics");
-        const lines = (result.checks || []).map(check => `${check.ok ? "[OK]" : "[FAULT]"} ${check.name}: ${check.detail}`);
-        setMessage(lines.join("\n") || "Diagnostics returned no checks.", lines.some(line => line.startsWith("[FAULT]")));
+        if (!await authorizeDashboard()) return;
+        const label = window.prompt("Enter a label for this PC:", "Windows PC");
+        if (!label || !label.trim()) return;
+        if (!crypto.randomUUID || !crypto.getRandomValues) {
+          throw new Error("Secure random generation requires a modern browser over HTTPS.");
+        }
+
+        const deviceId = crypto.randomUUID();
+        const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+        const deviceToken = Array.from(tokenBytes, value => value.toString(16).padStart(2, "0")).join("");
+        const apiOrigin = location.protocol === "https:" ? location.origin : "https://makejeasypro.netlify.app";
+        const apiUrl = new URL(API_PATH, apiOrigin).toString();
+        await apiRequest("enroll", {
+          method: "POST",
+          body: { deviceId, deviceToken, label: label.trim() }
+        });
+
+        const config = {
+          deviceId,
+          deviceToken,
+          apiUrl
+        };
+        const configBlob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json;charset=utf-8" });
+        const configUrl = URL.createObjectURL(configBlob);
+        addDownload("./MakeJEasyIPAgent.exe", "MakeJEasyIPAgent.exe");
+        addDownload(configUrl, "MakeJEasyIPAgent.config.json");
+        window.setTimeout(() => URL.revokeObjectURL(configUrl), 30000);
+        showMessage("Setup files downloaded. Keep both together and private. Run the EXE and confirm installation on the target PC; allow multiple downloads if your browser asks.", false);
       } catch (error) {
-        setMessage(`Dashboard / API fault: ${error.message}`, true);
+        showMessage(`Setup failed: ${error.message}`, true);
       }
     }
 
-    function deviceState(device) {
-      const seen = Date.parse(device.receivedAt || "");
-      const fresh = Number.isFinite(seen) && Date.now() - seen <= OFFLINE_AFTER_MS;
-      if (fresh && device.status === "ERROR") return "ERROR";
-      if (fresh) return "ONLINE";
-      return "OFFLINE";
-    }
-
-    function cell(text) {
+    function makeCell(text) {
       const td = document.createElement("td");
       td.textContent = text === "" ? "" : (text || "—");
       return td;
     }
 
-    function actionButton(label, callback) {
-      const button = document.createElement("button");
-      button.className = "btn btn-outline btn-sm";
-      button.type = "button";
-      button.textContent = label;
-      button.addEventListener("click", callback);
-      return button;
-    }
-
-    async function copyIp(value, label) {
-      if (!value) {
-        setMessage(`No ${label} is available to copy.`, true);
+    async function copyIp(ip) {
+      if (!ip) {
+        showMessage("No public IPv4 address is available to copy.", true);
         return;
       }
       try {
-        await navigator.clipboard.writeText(value);
-        setMessage(`${label} copied.`, false);
+        await navigator.clipboard.writeText(ip);
+        showMessage("Public IPv4 copied.", false);
       } catch (error) {
-        setMessage(`Copy failed: ${error.message}`, true);
+        showMessage(`Copy failed: ${error.message}`, true);
       }
     }
 
-    function renderFleet() {
-      const query = document.getElementById("ipSearchBox").value.trim().toLowerCase();
-      const devices = fleet.map(device => ({ ...device, state: deviceState(device) }));
-      const order = { ONLINE: 0, ERROR: 1, OFFLINE: 2 };
-      devices.sort((a, b) => order[a.state] - order[b.state] || String(b.receivedAt).localeCompare(String(a.receivedAt)));
-      document.getElementById("statTotal").textContent = `Total PCs: ${devices.length}`;
-      document.getElementById("statOnline").textContent = `Online: ${devices.filter(d => d.state === "ONLINE").length}`;
-      document.getElementById("statOffline").textContent = `Offline: ${devices.filter(d => d.state === "OFFLINE").length}`;
-      document.getElementById("statErrors").textContent = `Errors: ${devices.filter(d => d.state === "ERROR").length}`;
-
-      const tbody = document.getElementById("ipTableBody");
+    function renderDevices(devices) {
+      const tbody = document.getElementById("deviceRows");
       tbody.replaceChildren();
-      const filtered = devices.filter(device =>
-        [device.label, device.pcName, device.userName, device.publicIp, device.localIp, device.state]
-          .some(value => String(value || "").toLowerCase().includes(query))
-      );
-      if (!filtered.length) {
+      if (!devices.length) {
         const row = document.createElement("tr");
-        const empty = cell(devices.length ? "No matching systems." : "No PCs registered yet. Generate and install a client on an authorized PC.");
-        empty.colSpan = 6;
+        const empty = makeCell("No registered PCs yet. Choose Setup on each PC you administer.");
+        empty.colSpan = 2;
         empty.style.color = "var(--text-muted)";
         row.append(empty);
         tbody.append(row);
         return;
       }
 
-      for (const device of filtered) {
+      for (const device of devices) {
         const row = document.createElement("tr");
-        const statusCell = cell("");
-        const statusBadge = document.createElement("span");
-        statusBadge.className = device.state === "ERROR" ? "badge badge-danger" : "pill";
-        statusBadge.textContent = device.state;
-        statusCell.append(statusBadge);
-        row.append(statusCell);
+        const identity = makeCell("");
+        const pcName = document.createElement("strong");
+        pcName.textContent = device.pcName || "Unknown PC";
+        const userName = document.createElement("div");
+        userName.className = "helper";
+        userName.textContent = `User: ${device.userName || "Unknown"}`;
+        identity.append(pcName, userName);
 
-        const labelCell = cell("");
-        const labelInput = document.createElement("input");
-        labelInput.type = "text";
-        labelInput.maxLength = 80;
-        labelInput.value = device.label || "";
-        labelInput.setAttribute("aria-label", `Assigned name for ${device.pcName || device.deviceId}`);
-        labelInput.style.cssText = "padding:6px 9px;font-size:12.5px;min-width:145px;";
-        const save = actionButton("Save", async () => {
-          save.disabled = true;
-          try {
-            const label = labelInput.value.trim();
-            await apiRequest("label", { method: "POST", body: { deviceId: device.deviceId, label } });
-            const savedDevice = fleet.find(item => item.deviceId === device.deviceId);
-            if (savedDevice) savedDevice.label = label;
-            setMessage(`Assigned name saved for ${device.pcName || device.deviceId}.`, false);
-            renderFleet();
-          } catch (error) {
-            setMessage(`Could not save assigned name: ${error.message}`, true);
-            save.disabled = false;
-          }
-        });
-        labelCell.append(labelInput, save);
-        row.append(labelCell);
-
-        const machineCell = cell("");
-        const machineName = document.createElement("strong");
-        machineName.textContent = device.pcName || "Unknown";
-        const username = document.createElement("div");
-        username.className = "helper";
-        username.textContent = `User: ${device.userName || "N/A"}`;
-        machineCell.append(machineName, username);
-        row.append(machineCell);
-
-        for (const [ip, label] of [[device.publicIp, "Public IP"], [device.localIp, "Local IP"]]) {
-          const ipCell = cell("");
-          const code = document.createElement("code");
-          code.textContent = ip || "N/A";
-          ipCell.append(code, document.createTextNode(" "));
-          ipCell.append(actionButton("Copy IP", () => copyIp(ip, label)));
-          row.append(ipCell);
-        }
-
-        const seenCell = cell("");
-        const seen = document.createElement("strong");
-        seen.textContent = device.receivedAt ? new Date(device.receivedAt).toLocaleString() : "Never";
-        const detail = document.createElement("div");
-        detail.className = "helper";
-        const age = device.receivedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(device.receivedAt)) / 60000)) : null;
-        detail.textContent = device.errorMsg ? `Fault: ${device.errorMsg}` : (age === null ? "No heartbeat received" : `Last heartbeat ${age} minute(s) ago`);
-        const revoke = actionButton("Revoke", async () => {
-          if (!window.confirm(`Revoke and remove ${device.label || device.pcName || device.deviceId}? The installed client will stop reporting.`)) return;
-          revoke.disabled = true;
-          try {
-            await apiRequest("revoke", { method: "POST", body: { deviceId: device.deviceId } });
-            fleet = fleet.filter(item => item.deviceId !== device.deviceId);
-            renderFleet();
-            setMessage("Device credential revoked and fleet record removed.", false);
-          } catch (error) {
-            setMessage(`Could not revoke device: ${error.message}`, true);
-            revoke.disabled = false;
-          }
-        });
-        seenCell.append(seen, detail, revoke);
-        row.append(seenCell);
+        const address = makeCell("");
+        const ip = document.createElement("code");
+        ip.textContent = device.publicIp || "Unavailable";
+        address.append(ip, document.createTextNode(" "));
+        address.appendChild(makeCopyButton(device.publicIp));
+        row.append(identity, address);
         tbody.append(row);
       }
     }
 
-    function powershellQuote(value) {
-      return `'${String(value).replace(/'/g, "''")}'`;
+    function makeCopyButton(ip) {
+      const button = document.createElement("button");
+      button.className = "btn btn-outline btn-sm";
+      button.type = "button";
+      button.textContent = "Copy IP";
+      button.addEventListener("click", () => copyIp(ip));
+      return button;
     }
 
-    function makeWindowsClient(deviceId, deviceToken) {
-      const baseUrl = location.protocol === "https:" ? location.origin : "https://makejeasypro.netlify.app";
-      const apiUrl = new URL(API_PATH, baseUrl).toString();
-      return `# MakeJEasy Fleet Monitor - transparent per-user scheduled task
-# Review this script before running it. Remove the task with -Uninstall.
-param(
-  [switch]$Install,
-  [switch]$RunOnce,
-  [switch]$Uninstall
-)
-
-$ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$ApiUrl = ${powershellQuote(apiUrl)}
-$DeviceId = ${powershellQuote(deviceId)}
-$DeviceToken = ${powershellQuote(deviceToken)}
-$TaskName = 'MakeJEasy Fleet Monitor'
-$WorkDir = Join-Path $env:LOCALAPPDATA 'MakeJEasyAgent'
-$LogFile = Join-Path $WorkDir 'agent.log'
-
-function Write-AgentLog([string]$Message) {
-  $stamp = [DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')
-  Add-Content -LiteralPath $LogFile -Value "[$stamp] $Message" -Encoding UTF8
-}
-
-function Get-IPv4([string]$Uri, [string]$Format) {
-  $result = Invoke-RestMethod -Uri $Uri -TimeoutSec 10
-  if ($Format -eq 'json') { $address = [string]$result.ip } else { $address = [string]$result }
-  $parsed = $null
-  if ([System.Net.IPAddress]::TryParse($address.Trim(), [ref]$parsed) -and $parsed.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
-    return $parsed.ToString()
-  }
-  throw "Service returned an invalid IPv4 address: $Uri"
-}
-
-function Send-Heartbeat {
-  $problems = New-Object System.Collections.Generic.List[string]
-  $pcName = $env:COMPUTERNAME
-  $userName = $env:USERNAME
-  $localIp = $null
-  try {
-    $addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object {
-      $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.AddressState -eq 'Preferred'
-    } | Sort-Object InterfaceIndex)
-    if ($addresses.Count -gt 0) { $localIp = $addresses[0].IPAddress }
-    if (-not $localIp) { $problems.Add('No usable local IPv4 address was found.') }
-  } catch {
-    $problems.Add("Local IPv4 lookup failed: $($_.Exception.Message)")
-  }
-
-  $publicIp = $null
-  $ipServices = @(
-    @{ Uri = 'https://api4.ipify.org?format=json'; Format = 'json' },
-    @{ Uri = 'https://ipv4.icanhazip.com'; Format = 'text' },
-    @{ Uri = 'https://ipinfo.io/ip'; Format = 'text' }
-  )
-  foreach ($service in $ipServices) {
-    try {
-      $publicIp = Get-IPv4 -Uri $service.Uri -Format $service.Format
-      break
-    } catch {
-      $problems.Add("Public IPv4 lookup failed at $($service.Uri): $($_.Exception.Message)")
-    }
-  }
-  if (-not $publicIp) { $problems.Add('All public IPv4 lookup services failed.') }
-
-  $payload = @{
-    action = 'heartbeat'
-    deviceId = $DeviceId
-    pcName = $pcName
-    userName = $userName
-    localIp = $localIp
-    publicIp = $publicIp
-    collectedAt = [DateTimeOffset]::UtcNow.ToString('o')
-    status = if ($problems.Count -gt 0) { 'ERROR' } else { 'OK' }
-    errorMsg = ($problems -join ' | ')
-  } | ConvertTo-Json -Compress
-
-  try {
-    Invoke-RestMethod -Uri $ApiUrl -Method Post -Headers @{ Authorization = "Bearer $DeviceToken" } -ContentType 'application/json' -Body $payload -TimeoutSec 20 | Out-Null
-    $finalStatus = if ($problems.Count -eq 0) { 'OK' } else { 'ERROR' }
-    Write-AgentLog "Heartbeat accepted by backend. PC=$pcName User=$userName PublicIPv4=$publicIp LocalIPv4=$localIp Status=$finalStatus"
-  } catch {
-    Write-AgentLog "BACKEND ERROR: heartbeat was not accepted. $($_.Exception.Message)"
-    throw
-  }
-  if ($problems.Count -gt 0) { Write-AgentLog ("CLIENT ERROR: " + ($problems -join ' | ')) }
-}
-
-try {
-  if ($Uninstall) {
-    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Output "Removed scheduled task '$TaskName'. Logs and client files were kept in $WorkDir."
-    exit 0
-  }
-
-  New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
-  if ($Install) {
-    $sourcePath = $MyInvocation.MyCommand.Path
-    if (-not $sourcePath) { throw 'Save this script as a .ps1 file before installing it.' }
-    $installedPath = Join-Path $WorkDir 'fleet-agent.ps1'
-    Copy-Item -LiteralPath $sourcePath -Destination $installedPath -Force
-    Unblock-File -LiteralPath $installedPath -ErrorAction SilentlyContinue
-    $powerShell = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
-    $action = New-ScheduledTaskAction -Execute $powerShell -Argument ('-NoProfile -File "{0}" -RunOnce' -f $installedPath)
-    $principalName = if ($env:USERDOMAIN -and $env:USERDOMAIN -ne $env:COMPUTERNAME) { "$env:USERDOMAIN\\$env:USERNAME" } else { $env:USERNAME }
-    $principal = New-ScheduledTaskPrincipal -UserId $principalName -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-    $triggers = @(
-      (New-ScheduledTaskTrigger -AtLogOn -User $principalName),
-      (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650))
-    )
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'MakeJEasy authorized fleet heartbeat; visible in Windows Task Scheduler.' -Force | Out-Null
-    Write-AgentLog "Installed visible scheduled task '$TaskName' for $principalName."
-  }
-
-  if ($Install -or $RunOnce) {
-    Send-Heartbeat
-    Write-Output "Fleet heartbeat completed. Check $LogFile for diagnostics."
-  } elseif (-not $Uninstall) {
-    Write-Output "Usage: .\\fleet-agent.ps1 -Install | -RunOnce | -Uninstall"
-  }
-} catch {
-  try { Write-AgentLog "FATAL: $($_.Exception.Message)" } catch { }
-  Write-Error $_
-  exit 1
-}
-`;
-    }
-
-    async function generateClient() {
-      const label = document.getElementById("newDeviceLabel").value.trim();
-      if (!label) {
-        setMessage("Enter an assigned name or owner label for this PC.", true);
-        return;
-      }
-      if (!crypto.randomUUID || !crypto.getRandomValues) {
-        setMessage("Secure random generation is unavailable. Open this page over HTTPS in a modern browser.", true);
-        return;
-      }
-      const deviceId = crypto.randomUUID();
-      const randomBytes = crypto.getRandomValues(new Uint8Array(32));
-      const deviceToken = Array.from(randomBytes, byte => byte.toString(16).padStart(2, "0")).join("");
-      setMessage("Enrolling device credential with the protected backend...", false);
+    async function refreshIps() {
       try {
-        await apiRequest("enroll", {
-          method: "POST",
-          body: { deviceId, deviceToken, label }
+        if (!await authorizeDashboard()) return;
+        showMessage("Loading latest fleet data...", false);
+        const result = await apiRequest("list");
+        const now = Date.now();
+        const devices = (Array.isArray(result.devices) ? result.devices : []).filter(device => {
+          const received = Date.parse(device.receivedAt || "");
+          return Number.isFinite(received) && now - received <= FRESH_AFTER_MS;
         });
-        const blob = new Blob([makeWindowsClient(deviceId, deviceToken)], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `MakeJEasy-Fleet-${deviceId.slice(0, 8)}.ps1`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-        document.getElementById("newDeviceLabel").value = "";
-        setMessage(`Enrolled "${label}" and downloaded its unique Windows client. Keep the .ps1 private; it contains that PC's write-only device credential.`, false);
-        await refreshFleet(false);
+        renderDevices(devices);
+        showMessage(`Updated ${new Date().toLocaleTimeString()}. Showing ${devices.length} PC(s) heard from within 35 minutes.`, false);
       } catch (error) {
-        setMessage(`Client enrollment/download failed: ${error.message}`, true);
+        showMessage(`Could not load fleet data: ${error.message}`, true);
       }
     }
 
-    function loadEntries() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-
-    function renderNames() {
-      const query = document.getElementById("searchBox").value.trim().toLowerCase();
-      const list = document.getElementById("nameList");
-      const filtered = entries.filter(entry => `${entry.name} ${entry.note || ""}`.toLowerCase().includes(query));
-      document.getElementById("itemCount").textContent = `${filtered.length} ${filtered.length === 1 ? "Entry" : "Entries"}`;
-      list.replaceChildren();
-      if (!filtered.length) {
-        const empty = document.createElement("li");
-        empty.className = "item-row";
-        empty.textContent = "No matching entries found.";
-        list.append(empty);
-        return;
-      }
-      for (const entry of filtered) {
-        const item = document.createElement("li");
-        item.className = "item-row";
-        const content = document.createElement("div");
-        const name = document.createElement("span");
-        name.className = "item-name";
-        name.textContent = entry.name;
-        content.append(name);
-        if (entry.note) {
-          const note = document.createElement("span");
-          note.className = "item-note";
-          note.textContent = `— ${entry.note}`;
-          content.append(note);
-        }
-        const remove = document.createElement("button");
-        remove.className = "btn btn-danger btn-sm";
-        remove.type = "button";
-        remove.textContent = "Delete";
-        remove.addEventListener("click", () => {
-          entries = entries.filter(value => value.id !== entry.id);
-          localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
-          renderNames();
-        });
-        item.append(content, remove);
-        list.append(item);
-      }
-    }
-
-    document.getElementById("connectButton").addEventListener("click", connectDashboard);
-    document.getElementById("dashboardToken").addEventListener("keydown", event => {
-      if (event.key === "Enter") connectDashboard();
-    });
-    document.getElementById("refreshButton").addEventListener("click", () => refreshFleet(true).catch(() => {}));
-    document.getElementById("diagnosticsButton").addEventListener("click", runDiagnostics);
-    document.getElementById("downloadClientButton").addEventListener("click", () => {
-      document.getElementById("newDeviceLabel").focus();
-      setMessage("Enter the assigned name below, then choose Enroll & Download .ps1.", false);
-    });
-    document.getElementById("generateClientButton").addEventListener("click", generateClient);
-    document.getElementById("ipSearchBox").addEventListener("input", renderFleet);
-    document.getElementById("searchBox").addEventListener("input", renderNames);
-    document.getElementById("addNameButton").addEventListener("click", () => {
-      const name = document.getElementById("nameInput").value.trim();
-      const note = document.getElementById("noteInput").value.trim();
-      if (!name) return;
-      entries.unshift({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), name, note });
-      localStorage.setItem(NAMES_KEY, JSON.stringify(entries));
-      document.getElementById("nameInput").value = "";
-      document.getElementById("noteInput").value = "";
-      renderNames();
-    });
-
-    renderNames();
-    setInterval(() => {
-      if (dashboardToken && !document.hidden) refreshFleet(false).catch(() => {});
-    }, 30000);
+    document.getElementById("setupButton").addEventListener("click", setupAgent);
+    document.getElementById("refreshButton").addEventListener("click", refreshIps);
   </script>
 </body>
 </html>
