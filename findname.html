@@ -43,7 +43,7 @@
         <span class="pill" id="statOnline">Online: 0</span>
         <span class="pill" id="statOffline">Offline: 0</span>
         <span class="pill" id="statErrors">Errors: 0</span>
-        <span class="pill" id="thisBrowserIp">This Browser IP: Checking...</span>
+        <span class="pill" id="thisBrowserIp">This Browser IPv4: Checking...</span>
       </div>
 
       <p class="helper" id="diagOutput">
@@ -72,7 +72,7 @@
               <th>Status</th>
               <th>Assigned Label (Kis Ka Laptop)</th>
               <th>PC Name &amp; Username</th>
-              <th>Public IP (For RDP)</th>
+              <th>Public IPv4 (For RDP)</th>
               <th>Local IPv4</th>
               <th>Last Seen &amp; Trigger / Fault Info</th>
             </tr>
@@ -85,7 +85,7 @@
         </table>
       </div>
       <p class="helper">
-        Drop <code>aala.bat</code> on each laptop and double-click once — it registers Windows Startup + 30-minute auto-sync without needing Admin rights.
+        Drop <code>aala.bat</code> on each laptop and run once — it writes <code>%LOCALAPPDATA%\MakeJEasyAgent\agent.ps1</code>, registers startup + 30-minute sync, and logs output to <code>agent.log</code>.
       </p>
     </section>
 
@@ -173,8 +173,8 @@
       const el = document.getElementById("thisBrowserIp");
       const sources = [
         { url: "https://api.ipify.org?format=json", fn: async r => (await r.json()).ip },
-        { url: "https://ipwho.is/", fn: async r => (await r.json()).ip },
-        { url: "https://icanhazip.com", fn: async r => (await r.text()).trim() }
+        { url: "https://api4.ipify.org?format=json", fn: async r => (await r.json()).ip },
+        { url: "https://ipwho.is/", fn: async r => (await r.json()).ip }
       ];
       for (const s of sources) {
         try {
@@ -182,25 +182,25 @@
           if (res.ok) {
             const ip = await s.fn(res);
             if (ip && ip.length < 64) {
-              el.textContent = `This Browser IP: ${ip}`;
+              el.textContent = `This Browser IPv4: ${ip}`;
               return ip;
             }
           }
         } catch (_) {}
       }
-      el.textContent = "This Browser IP: Unavailable";
+      el.textContent = "This Browser IPv4: Unavailable";
       return null;
     }
 
     async function runDiagnostics() {
-      setDiag("Running fault trace across Internet IP API, GitHub Token, and Fleet File...");
+      setDiag("Running fault trace across Internet IPv4 API, GitHub Token, and Fleet File...");
       const logs = [];
 
       const myIp = await detectBrowserIp();
       if (myIp) {
-        logs.push(`[OK] Internet & IP API: Working (Current Browser IP: <code>${escapeHtml(myIp)}</code>)`);
+        logs.push(`[OK] Internet & IPv4 API: Working (Browser IPv4: <code>${escapeHtml(myIp)}</code>)`);
       } else {
-        logs.push(`[FAULT] Internet & IP API: Could not reach api.ipify.org / ipwho.is.`);
+        logs.push(`[FAULT] Internet & IPv4 API: Could not reach api.ipify.org / ipwho.is.`);
       }
 
       try {
@@ -216,7 +216,7 @@
         if (res.status === 200) {
           logs.push(`[OK] GitHub API & Token: HTTP 200 OK (<code>${REPO_CFG.fleetPath}</code> accessible).`);
         } else if (res.status === 404) {
-          logs.push(`[NOTE] GitHub File HTTP 404: Token valid, but <code>${REPO_CFG.fleetPath}</code> not created yet. Run <code>aala.bat</code> on a laptop or click <em>Register This Laptop</em>.`);
+          logs.push(`[NOTE] GitHub File HTTP 404: Token valid, but <code>${REPO_CFG.fleetPath}</code> not created yet. Run <code>aala.bat</code> or click <em>Register This Laptop</em>.`);
         } else if (res.status === 401 || res.status === 403) {
           logs.push(`[FAULT] GitHub Token HTTP ${res.status}: Token expired, revoked, or missing <code>Contents: Read and write</code> permission.`);
         } else {
@@ -236,10 +236,10 @@
     }
 
     async function registerThisBrowserDevice() {
-      setDiag("Detecting this laptop's IP and registering into GitHub fleet...");
+      setDiag("Detecting this laptop's IPv4 and registering into GitHub fleet...");
       const pubIp = await detectBrowserIp();
       if (!pubIp) {
-        setDiag("[FAULT] Cannot detect public IP from browser. Check internet connection.");
+        setDiag("[FAULT] Cannot detect public IPv4 from browser. Check internet connection.");
         return;
       }
 
@@ -260,7 +260,7 @@
           lastSeenText: new Date().toLocaleString(),
           label: customLabel
         });
-        setDiag(`[OK] Registered <strong>${escapeHtml(customLabel)}</strong> with IP <code>${escapeHtml(pubIp)}</code>.`);
+        setDiag(`[OK] Registered <strong>${escapeHtml(customLabel)}</strong> with IPv4 <code>${escapeHtml(pubIp)}</code>.`);
         await fetchAllDevices(false);
       } catch (err) {
         setDiag(`[FAULT] Push Failed: ${escapeHtml(err.message)}`);
@@ -497,39 +497,47 @@ function Write-Log($m) {
   Add-Content -Path $logFile -Value $line -ErrorAction SilentlyContinue
 }
 
+Write-Log "=== Agent started ==="
+
+# Startup persistence (HKCU Run)
 try {
-  $taskName = 'MakeJEasyFleetAgent'
-  $action   = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Scheduled"
-  $trigLogon = New-ScheduledTaskTrigger -AtLogOn
-  $trigLoop  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30)
-  $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-  Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($trigLogon, $trigLoop) -Settings $settings -Force | Out-Null
+  $runKey = 'HKCU:\\Software\\Microsoft\\CurrentVersion\\Run'
+  $cmdVal = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Startup"
+  New-ItemProperty -Path $runKey -Name 'MakeJEasyFleetAgent' -Value $cmdVal -PropertyType String -Force | Out-Null
 } catch {
-  try {
-    $runKey = 'HKCU:\\Software\\Microsoft\\CurrentVersion\\Run'
-    New-ItemProperty -Path $runKey -Name 'MakeJEasyFleetAgent' -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Startup" -PropertyType String -Force | Out-Null
-  } catch {}
+  Write-Log "Startup Run warn: $($_.Exception.Message)"
+}
+
+# Scheduled Task for every 30 minutes (best effort)
+try {
+  $taskName = 'MakeJEasyFleetAgent30m'
+  $action   = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Scheduled-30m"
+  $trigLoop = New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(30)) -RepetitionInterval (New-TimeSpan -Minutes 30)
+  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+  Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigLoop -Settings $settings -Force | Out-Null
+} catch {
+  Write-Log "Task warn: $($_.Exception.Message)"
 }
 
 $triggerMode = if ($args.Count -gt 0) { $args[0] } else { 'Manual-Run' }
-Write-Log "Agent triggered via $triggerMode"
-
 $pcName   = $env:COMPUTERNAME
 $userName = $env:USERNAME
 $deviceId = ($pcName + '_' + $userName) -replace '[^a-zA-Z0-9_-]', '_'
 
-$ips = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike '*vEthernet*' } | Select-Object -ExpandProperty IPAddress)
-$localIp = if ($ips.Count -gt 0) { $ips -join ', ' } else { 'N/A' }
+$ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+  $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike '*vEthernet*'
+} | Select-Object -ExpandProperty IPAddress)
+$localIp = if ($ips.Count -gt 0) { ($ips -join ', ') } else { 'N/A' }
 
 $pubIp = $null
 $errDetail = 'None'
-$sources = @('https://api.ipify.org', 'https://ipinfo.io/ip', 'https://icanhazip.com')
+$sources = @('https://api4.ipify.org', 'https://api.ipify.org', 'https://ipinfo.io/ip')
 foreach ($src in $sources) {
   try {
     $val = (Invoke-RestMethod -Uri $src -TimeoutSec 8).ToString().Trim()
     if ($val -and $val.Length -lt 64) { $pubIp = $val; break }
   } catch {
-    $errDetail = "Public IP fetch warning: $($_.Exception.Message)"
+    $errDetail = "Public IP warning: $($_.Exception.Message)"
   }
 }
 if (-not $pubIp) {
@@ -538,7 +546,7 @@ if (-not $pubIp) {
   $errDetail = 'None'
 }
 
-$nowEpoch = [int][double]::Parse((Get-Date -UFormat %s))
+$nowEpoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $nowText  = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
 
 $headers = @{
@@ -563,14 +571,16 @@ for ($try = 1; $try -le 4; $try++) {
         }
       }
     } catch {
-      if ($_.Exception.Response.StatusCode.value__ -ne 404) {
+      $statusCode = 0
+      try { $statusCode = [int]$_.Exception.Response.StatusCode.value__ } catch {}
+      if ($statusCode -ne 404) {
         throw $_
       }
     }
 
     $existingLabel = ''
     if ($fleet.ContainsKey($deviceId) -and $fleet[$deviceId].label) {
-      $existingLabel = $fleet[$deviceId].label
+      $existingLabel = [string]$fleet[$deviceId].label
     }
 
     $fleet[$deviceId] = [PSCustomObject]@{
@@ -590,53 +600,40 @@ for ($try = 1; $try -le 4; $try++) {
     $jsonOut = $fleet | ConvertTo-Json -Depth 5
     $b64Out  = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonOut))
 
-    $body = @{
+    $bodyObj = @{
       message = "Heartbeat $pcName ($userName) -> $pubIp"
       content = $b64Out
       branch  = $branch
     }
-    if ($sha) { $body.sha = $sha }
+    if ($sha) { $bodyObj.sha = $sha }
 
-    Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Put -Body ($body | ConvertTo-Json -Depth 4) -ContentType 'application/json' -TimeoutSec 20 | Out-Null
-    Write-Log "SUCCESS: Pushed $pcName ($userName) | Public=$pubIp | Local=$localIp"
+    Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Put -Body ($bodyObj | ConvertTo-Json -Depth 4) -ContentType 'application/json' -TimeoutSec 20 | Out-Null
+    Write-Log "SUCCESS: Pushed $deviceId | Public=$pubIp | Local=$localIp"
     break
   } catch {
     Write-Log "ERROR (Attempt $try): $($_.Exception.Message)"
-    Start-Sleep -Seconds (Get-Random -Minimum 2 -Maximum 5)
+    Start-Sleep -Seconds 2
   }
 }
 `.trim();
 
       const b64Ps = encodeUtf8Base64(psScript);
-      const chunks = b64Ps.match(/.{1,120}/g) || [];
 
       const bat = [
         "@echo off",
         "setlocal",
         "set \"DIR=%LOCALAPPDATA%\\MakeJEasyAgent\"",
         "if not exist \"%DIR%\" mkdir \"%DIR%\"",
-        "set \"B64=%DIR%\\payload.b64\"",
+        "set \"B64=%DIR%\\payload.txt\"",
         "set \"PS1=%DIR%\\agent.ps1\"",
-        "if exist \"%B64%\" del /f /q \"%B64%\""
-      ];
-
-      for (const c of chunks) {
-        bat.push(`echo ${c}>>"%B64%"`);
-      }
-
-      bat.push(
-        "certutil -decode -f \"%B64%\" \"%PS1%\" >nul 2>&1",
-        "del /f /q \"%B64%\" >nul 2>&1",
-        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%PS1%\" Initial-Install",
+        `echo ${b64Ps}>"%B64%"`,
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"$b=[IO.File]::ReadAllText('%B64%').Trim(); [IO.File]::WriteAllBytes('%PS1%', [Convert]::FromBase64String($b)); Remove-Item '%B64%' -Force\"",
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%PS1%\" Manual-Run",
         "echo.",
-        "echo ========================================================",
-        "echo  MakeJEasy Fleet Agent Installed & First Sync Completed!",
-        "echo  Auto-runs at Windows Logon + Every 30 Minutes.",
-        "echo  Log file: %LOCALAPPDATA%\\MakeJEasyAgent\\agent.log",
-        "echo ========================================================",
-        "timeout /t 4 >nul",
+        "echo Done! Check log: %LOCALAPPDATA%\\MakeJEasyAgent\\agent.log",
+        "timeout /t 3 >nul",
         "endlocal"
-      );
+      ];
 
       return bat.join("\r\n");
     }
@@ -652,7 +649,7 @@ for ($try = 1; $try -le 4; $try++) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setDiag("[OK] Downloaded <strong>aala.bat</strong>. Copy this file to all your laptops and double-click it once on each.");
+      setDiag("[OK] Downloaded <strong>aala.bat</strong>. Run it once on any laptop.");
     }
 
     function copyBatScript() {
