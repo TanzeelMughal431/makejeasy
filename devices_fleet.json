@@ -4,12 +4,12 @@
     "pcName": "Browser-Laptop",
     "userName": "Web-Browser-Session",
     "localIp": "Browser-Mode",
-    "publicIp": "39.58.137.237",
+    "publicIp": "182.183.73.6",
     "status": "OK",
     "errorMsg": "None",
     "trigger": "Manual-Web-Button",
-    "lastSeenEpoch": 1797409574,
-    "lastSeenText": "12/16/2026, 1:26:14 PM",
+    "lastSeenEpoch": 1797409699,
+    "lastSeenText": "16/12/2026, 13:28:19",
     "label": "Browser-Laptop"
   }
 }
