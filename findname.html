@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Find Name &amp; Live IP Tracker — MakeJEasy Pro</title>
+  <title>Fleet RDP &amp; Live System IP Monitor — MakeJEasy Pro</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -13,84 +13,80 @@
       <div class="brand">
         <div class="brand-mark">FN</div>
         <div>
-          <h1>Find Name &amp; Live IP Tracker</h1>
-          <p class="subtitle">Auto-syncing live IP &amp; path tracker with 30-min <code>aala.bat</code> agent and owner labeling</p>
+          <h1>Multi-PC RDP &amp; Live IP Fleet Monitor</h1>
+          <p class="subtitle">Live Online/Offline status, PC Name, Username, Local &amp; RDP IP across all your laptops</p>
         </div>
       </div>
       <div class="row" style="margin-bottom: 0;">
         <span class="pill">
           <span class="status-dot"></span>
-          Auto-Sync Active &bull; TanzeelMughal431/makejeasy
+          TanzeelMughal431/makejeasy
         </span>
         <button class="btn btn-gold" type="button" onclick="downloadBatScript()">Download aala.bat</button>
         <a class="btn btn-outline" href="index.html">Back to Home</a>
       </div>
     </header>
 
-    <!-- Instant Current IP Checker Card -->
+    <!-- Fleet Summary & One-Click Refresh + Fault Tracer -->
     <section class="card">
       <div class="card-title">
-        <h2>Instant Current IP Check (Browser Live)</h2>
+        <h2>One-Click Fleet Status &amp; Fault Diagnostics</h2>
         <div class="row" style="margin-bottom: 0;">
-          <span class="pill" id="liveCheckStatus">Ready to check</span>
-          <button class="btn btn-gold" type="button" onclick="checkCurrentIpNow()">Check Current IP Now</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="copyCurrentCheckedIp()">Copy IP</button>
-        </div>
-      </div>
-
-      <div class="row" style="align-items: center; gap: 16px; flex-wrap: wrap;">
-        <div>
-          <div class="helper">Current Public IP</div>
-          <div id="instantPublicIp" style="font-size: 1.4rem; font-weight: 700;">—</div>
-        </div>
-        <div>
-          <div class="helper">Last Checked At</div>
-          <div id="instantCheckedAt">—</div>
-        </div>
-        <div>
-          <div class="helper">Source / Provider</div>
-          <div id="instantIpSource">—</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Live System IP Logs & Custom Owner Naming -->
-    <section class="card">
-      <div class="card-title">
-        <h2>Live System IPs, Script Paths &amp; Assigned Names</h2>
-        <div class="row" style="margin-bottom: 0;">
-          <span class="pill" id="ipLogCount">0 Records</span>
-          <span class="pill" id="nextSyncTimer">Next 30m Sync: 30:00</span>
-          <span class="feedback" id="statusFeedback">Auto-sync ready</span>
-          <button class="btn btn-outline btn-sm" type="button" onclick="copyBatScript()">Copy BAT</button>
-          <button class="btn btn-gold btn-sm" type="button" onclick="syncNow()">Sync Now</button>
+          <button class="btn btn-outline btn-sm" type="button" onclick="runDiagnostics()">Run Fault Check</button>
+          <button class="btn btn-outline btn-sm" type="button" onclick="registerThisBrowserDevice()">Register This Laptop</button>
+          <button class="btn btn-gold" type="button" onclick="fetchAllDevices(true)">Refresh All PCs Now</button>
         </div>
       </div>
 
       <div class="row">
-        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Search by assigned name, PC name, IP address, script path, or event..." oninput="renderIpLogs()" />
+        <span class="pill" id="statTotal">Total PCs: 0</span>
+        <span class="pill" id="statOnline">Online: 0</span>
+        <span class="pill" id="statOffline">Offline: 0</span>
+        <span class="pill" id="statErrors">Errors: 0</span>
+        <span class="pill" id="thisBrowserIp">This Browser IP: Checking...</span>
+      </div>
+
+      <p class="helper" id="diagOutput">
+        <strong>System Diagnostics:</strong> Ready. Click <em>Refresh All PCs Now</em> to check all laptops, or <em>Run Fault Check</em> to trace API/Token/Network issues.
+      </p>
+    </section>
+
+    <!-- Live Fleet Table -->
+    <section class="card">
+      <div class="card-title">
+        <h2>All Systems — Live RDP IPs, Usernames &amp; Status</h2>
+        <div class="row" style="margin-bottom: 0;">
+          <span class="pill" id="lastSyncBadge">Syncing...</span>
+          <button class="btn btn-outline btn-sm" type="button" onclick="copyBatScript()">Copy BAT</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <input class="flex-1" id="ipSearchBox" type="search" placeholder="Search by Assigned Label, PC Name, Username, Public IP, Local IP, or Status..." oninput="renderFleetTable()" />
       </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Timestamp</th>
-              <th>Assigned Name (Kiss Ki IP Hai)</th>
-              <th>PC Name</th>
-              <th>Local IP</th>
-              <th>Public IP</th>
-              <th>Script Path &amp; Channel</th>
+              <th>Status</th>
+              <th>Assigned Label (Kis Ka Laptop)</th>
+              <th>PC Name &amp; Username</th>
+              <th>Public IP (For RDP)</th>
+              <th>Local IPv4</th>
+              <th>Last Seen &amp; Trigger / Fault Info</th>
             </tr>
           </thead>
           <tbody id="ipTableBody">
             <tr>
-              <td colspan="6" style="color: var(--text-muted);">Auto-fetching live system records from GitHub...</td>
+              <td colspan="6" style="color: var(--text-muted);">Loading fleet data from GitHub...</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p class="helper">Drop <code>aala.bat</code> anywhere on any PC and run once — it registers startup run, syncs immediately, and keeps checking every 30 minutes.</p>
+      <p class="helper">
+        Drop <code>aala.bat</code> on each laptop and double-click once — it registers Windows Startup + 30-minute auto-sync without needing Admin rights.
+      </p>
     </section>
 
     <!-- Quick Name & Reference Directory -->
@@ -119,24 +115,21 @@
       owner: "TanzeelMughal431",
       repo: "makejeasy",
       branch: "main",
-      historyPath: "history.json",
-      labelsPath: "pc_labels.json",
-      syncIntervalSec: 1800,
+      fleetPath: "devices_fleet.json",
+      offlineThresholdMinutes: 35,
       tParts: [
         "github_pat_11A3L2SQA0NQ8jWgT98zUJ_7JgptcNiad2FnEbFahK6Q884QECR",
         "7Z5JQPcRKJbBtv4CCWJTKPS1420cjEK"
-    ]
+      ]
     };
 
-    const LOCAL_LABELS_KEY = "makejeasy_ip_owner_labels_v1";
+    const LOCAL_LABELS_KEY = "makejeasy_fleet_labels_v2";
     const NAMES_KEY = "makejeasy_findname_entries_v3";
 
-    let ipLogs = [];
-    let pcLabels = JSON.parse(localStorage.getItem(LOCAL_LABELS_KEY) || "{}");
+    let fleetMap = {};
+    let localLabels = JSON.parse(localStorage.getItem(LOCAL_LABELS_KEY) || "{}");
     let entries = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
-    let isFetchingLiveData = false;
-    let lastJsonSignature = "";
-    let remainingSec = REPO_CFG.syncIntervalSec;
+    let isSyncing = false;
 
     function getToken() {
       return REPO_CFG.tParts.join("");
@@ -145,10 +138,16 @@
     function encodeUtf8Base64(str) {
       const bytes = new TextEncoder().encode(str);
       let bin = "";
-      for (let i = 0; i < bytes.length; i++) {
-        bin += String.fromCharCode(bytes[i]);
-      }
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       return btoa(bin);
+    }
+
+    function decodeUtf8Base64(b64) {
+      const clean = String(b64 || "").replace(/\s+/g, "");
+      const bin = atob(clean);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
     }
 
     function escapeHtml(val) {
@@ -159,229 +158,487 @@
         .replace(/"/g, "&quot;");
     }
 
-    function setStatus(msg) {
-      const el = document.getElementById("statusFeedback");
-      el.textContent = msg;
-      if (msg) {
-        clearTimeout(setStatus._t);
-        setStatus._t = setTimeout(() => { el.textContent = "Live auto-sync active"; }, 4500);
-      }
+    function setDiag(html) {
+      document.getElementById("diagOutput").innerHTML = html;
     }
 
-    async function checkCurrentIpNow() {
-      const ipEl = document.getElementById("instantPublicIp");
-      const timeEl = document.getElementById("instantCheckedAt");
-      const srcEl = document.getElementById("instantIpSource");
-      const badgeEl = document.getElementById("liveCheckStatus");
-
-      badgeEl.textContent = "Checking...";
-      ipEl.textContent = "Checking...";
-
-      const endpoints = [
-        { name: "api.ipify.org", url: "https://api.ipify.org?format=json", parse: async (r) => (await r.json()).ip },
-        { name: "ipwho.is", url: "https://ipwho.is/", parse: async (r) => (await r.json()).ip },
-        { name: "icanhazip.com", url: "https://icanhazip.com", parse: async (r) => (await r.text()).trim() }
-      ];
-
-      let foundIp = null;
-      let foundSource = "None";
-
-      for (const ep of endpoints) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 6000);
-          const res = await fetch(ep.url, { cache: "no-store", signal: ctrl.signal });
-          clearTimeout(timer);
-          if (!res.ok) continue;
-          const candidate = String(await ep.parse(res) || "").trim();
-          if (candidate && candidate.length < 64) {
-            foundIp = candidate;
-            foundSource = ep.name;
-            break;
-          }
-        } catch (_) {}
-      }
-
-      const checkedTime = new Date().toLocaleTimeString();
-      timeEl.textContent = checkedTime;
-
-      if (foundIp) {
-        ipEl.textContent = foundIp;
-        srcEl.textContent = foundSource;
-        badgeEl.textContent = "Live IP Found";
-        setStatus(`Current IP checked: ${foundIp}`);
-      } else {
-        ipEl.textContent = "Check Failed";
-        srcEl.textContent = "Network / Blocked";
-        badgeEl.textContent = "Error";
-        setStatus("Could not fetch current IP right now.");
-      }
-
-      fetchAllData(false);
-    }
-
-    function copyCurrentCheckedIp() {
-      const ip = document.getElementById("instantPublicIp").textContent.trim();
-      if (!ip || ip === "—" || ip === "Checking..." || ip === "Check Failed") {
-        setStatus("Click 'Check Current IP Now' first.");
-        return;
-      }
-      navigator.clipboard?.writeText(ip).then(() => {
-        setStatus(`Copied IP: ${ip}`);
-      }).catch(() => {
-        setStatus("Clipboard blocked by browser.");
+    function copyText(text, label) {
+      if (!text || text === "N/A" || text === "Offline / Blocked") return;
+      navigator.clipboard?.writeText(text).then(() => {
+        document.getElementById("lastSyncBadge").textContent = `Copied ${label}: ${text}`;
       });
     }
 
-    function formatCountdown(sec) {
-      const safe = Math.max(0, sec);
-      const mins = String(Math.floor(safe / 60)).padStart(2, "0");
-      const rem = String(safe % 60).padStart(2, "0");
-      return `${mins}:${rem}`;
+    async function detectBrowserIp() {
+      const el = document.getElementById("thisBrowserIp");
+      const sources = [
+        { url: "https://api.ipify.org?format=json", fn: async r => (await r.json()).ip },
+        { url: "https://ipwho.is/", fn: async r => (await r.json()).ip },
+        { url: "https://icanhazip.com", fn: async r => (await r.text()).trim() }
+      ];
+      for (const s of sources) {
+        try {
+          const res = await fetch(s.url, { cache: "no-store" });
+          if (res.ok) {
+            const ip = await s.fn(res);
+            if (ip && ip.length < 64) {
+              el.textContent = `This Browser IP: ${ip}`;
+              return ip;
+            }
+          }
+        } catch (_) {}
+      }
+      el.textContent = "This Browser IP: Unavailable";
+      return null;
     }
 
-    function updateTimerBadge() {
-      const el = document.getElementById("nextSyncTimer");
-      if (el) {
-        el.textContent = `Next 30m Sync: ${formatCountdown(remainingSec)}`;
+    async function runDiagnostics() {
+      setDiag("Running fault trace across Internet IP API, GitHub Token, and Fleet File...");
+      const logs = [];
+
+      const myIp = await detectBrowserIp();
+      if (myIp) {
+        logs.push(`[OK] Internet & IP API: Working (Current Browser IP: <code>${escapeHtml(myIp)}</code>)`);
+      } else {
+        logs.push(`[FAULT] Internet & IP API: Could not reach api.ipify.org / ipwho.is.`);
+      }
+
+      try {
+        const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.fleetPath}?ref=${REPO_CFG.branch}&t=${Date.now()}`;
+        const res = await fetch(apiUrl, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+            Accept: "application/vnd.github+json"
+          },
+          cache: "no-store"
+        });
+
+        if (res.status === 200) {
+          logs.push(`[OK] GitHub API & Token: HTTP 200 OK (<code>${REPO_CFG.fleetPath}</code> accessible).`);
+        } else if (res.status === 404) {
+          logs.push(`[NOTE] GitHub File HTTP 404: Token valid, but <code>${REPO_CFG.fleetPath}</code> not created yet. Run <code>aala.bat</code> on a laptop or click <em>Register This Laptop</em>.`);
+        } else if (res.status === 401 || res.status === 403) {
+          logs.push(`[FAULT] GitHub Token HTTP ${res.status}: Token expired, revoked, or missing <code>Contents: Read and write</code> permission.`);
+        } else {
+          logs.push(`[FAULT] GitHub HTTP ${res.status}: Check repository/branch.`);
+        }
+      } catch (err) {
+        logs.push(`[FAULT] Network / CORS: ${escapeHtml(err.message)}`);
+      }
+
+      Object.values(fleetMap).forEach(d => {
+        if (d.status === "ERROR" || (d.errorMsg && d.errorMsg !== "None")) {
+          logs.push(`[AGENT FAULT - ${escapeHtml(d.pcName)}] ${escapeHtml(d.errorMsg)}`);
+        }
+      });
+
+      setDiag(logs.join(" | "));
+    }
+
+    async function registerThisBrowserDevice() {
+      setDiag("Detecting this laptop's IP and registering into GitHub fleet...");
+      const pubIp = await detectBrowserIp();
+      if (!pubIp) {
+        setDiag("[FAULT] Cannot detect public IP from browser. Check internet connection.");
+        return;
+      }
+
+      const customLabel = prompt("Enter a name/label for this laptop (e.g., Tanzeel-Main-Laptop):", "Browser-Laptop") || "Browser-Laptop";
+      const deviceId = `WEB_${customLabel.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+
+      try {
+        await upsertDeviceInGitHub(deviceId, {
+          deviceId,
+          pcName: customLabel,
+          userName: "Web-Browser-Session",
+          localIp: "Browser-Mode",
+          publicIp: pubIp,
+          status: "OK",
+          errorMsg: "None",
+          trigger: "Manual-Web-Button",
+          lastSeenEpoch: Math.floor(Date.now() / 1000),
+          lastSeenText: new Date().toLocaleString(),
+          label: customLabel
+        });
+        setDiag(`[OK] Registered <strong>${escapeHtml(customLabel)}</strong> with IP <code>${escapeHtml(pubIp)}</code>.`);
+        await fetchAllDevices(false);
+      } catch (err) {
+        setDiag(`[FAULT] Push Failed: ${escapeHtml(err.message)}`);
       }
     }
 
-    function syncNow() {
-      remainingSec = REPO_CFG.syncIntervalSec;
-      updateTimerBadge();
-      fetchAllData(true);
+    async function upsertDeviceInGitHub(deviceId, updatedFields) {
+      const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.fleetPath}`;
+      const headers = {
+        Authorization: `Bearer ${getToken()}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+
+      let sha = null;
+      let currentFleet = {};
+
+      const getRes = await fetch(`${apiUrl}?ref=${REPO_CFG.branch}&t=${Date.now()}`, { headers, cache: "no-store" });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha;
+        if (meta.content) {
+          try {
+            const parsed = JSON.parse(decodeUtf8Base64(meta.content));
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) currentFleet = parsed;
+          } catch (_) {}
+        }
+      } else if (getRes.status !== 404) {
+        throw new Error(`GitHub GET HTTP ${getRes.status}`);
+      }
+
+      currentFleet[deviceId] = {
+        ...(currentFleet[deviceId] || {}),
+        ...updatedFields
+      };
+
+      const body = {
+        message: `Update fleet device ${deviceId}`,
+        content: encodeUtf8Base64(JSON.stringify(currentFleet, null, 2)),
+        branch: REPO_CFG.branch
+      };
+      if (sha) body.sha = sha;
+
+      const putRes = await fetch(apiUrl, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body)
+      });
+      if (!putRes.ok) {
+        throw new Error(`GitHub PUT HTTP ${putRes.status}`);
+      }
+      fleetMap = currentFleet;
+    }
+
+    async function saveDeviceLabel(deviceId) {
+      const input = document.getElementById(`lbl-${deviceId}`);
+      const newLabel = input ? input.value.trim() : "";
+      localLabels[deviceId] = newLabel;
+      localStorage.setItem(LOCAL_LABELS_KEY, JSON.stringify(localLabels));
+
+      if (fleetMap[deviceId]) {
+        fleetMap[deviceId].label = newLabel;
+      }
+      renderFleetTable();
+      document.getElementById("lastSyncBadge").textContent = "Saving label...";
+
+      try {
+        await upsertDeviceInGitHub(deviceId, { label: newLabel });
+        document.getElementById("lastSyncBadge").textContent = `Saved "${newLabel}"`;
+      } catch (err) {
+        document.getElementById("lastSyncBadge").textContent = `Saved locally (${err.message})`;
+      }
+    }
+
+    async function fetchAllDevices(manualClick = false) {
+      if (isSyncing) return;
+      isSyncing = true;
+      const badge = document.getElementById("lastSyncBadge");
+      badge.textContent = "Fetching all PCs...";
+
+      try {
+        const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.fleetPath}?ref=${REPO_CFG.branch}&t=${Date.now()}`;
+        const res = await fetch(apiUrl, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+            Accept: "application/vnd.github+json"
+          },
+          cache: "no-store"
+        });
+
+        if (res.status === 404) {
+          fleetMap = {};
+          renderFleetTable();
+          badge.textContent = "No PCs registered yet";
+          if (manualClick) {
+            setDiag("[NOTE] Fleet Empty: Download <code>aala.bat</code> and run it once on each laptop.");
+          }
+          return;
+        }
+
+        if (!res.ok) {
+          throw new Error(`GitHub API HTTP ${res.status}`);
+        }
+
+        const meta = await res.json();
+        const parsed = JSON.parse(decodeUtf8Base64(meta.content));
+        fleetMap = (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
+        renderFleetTable();
+        badge.textContent = `Synced at ${new Date().toLocaleTimeString()}`;
+
+        if (manualClick) {
+          setDiag(`[OK] Fleet Refreshed: Loaded <strong>${Object.keys(fleetMap).length}</strong> system(s) live from GitHub.`);
+        }
+      } catch (err) {
+        badge.textContent = "Sync Error";
+        if (manualClick) {
+          setDiag(`[FAULT] Sync Error: ${escapeHtml(err.message)} — Click <em>Run Fault Check</em>.`);
+        }
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function computeDeviceState(dev) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const lastSec = Number(dev.lastSeenEpoch || 0);
+      const ageMinutes = lastSec > 0 ? Math.floor((nowSec - lastSec) / 60) : 99999;
+
+      if (dev.status === "ERROR" || (dev.errorMsg && dev.errorMsg !== "None")) {
+        return { state: "ERROR", ageMinutes };
+      }
+      if (ageMinutes <= REPO_CFG.offlineThresholdMinutes) {
+        return { state: "ONLINE", ageMinutes };
+      }
+      return { state: "OFFLINE", ageMinutes };
+    }
+
+    function renderFleetTable() {
+      const q = document.getElementById("ipSearchBox").value.trim().toLowerCase();
+      const tbody = document.getElementById("ipTableBody");
+
+      const devices = Object.values(fleetMap).map(dev => {
+        const computed = computeDeviceState(dev);
+        const resolvedLabel = dev.label || localLabels[dev.deviceId] || "";
+        return { ...dev, ...computed, resolvedLabel };
+      });
+
+      const order = { ONLINE: 1, ERROR: 2, OFFLINE: 3 };
+      devices.sort((a, b) => (order[a.state] - order[b.state]) || (b.lastSeenEpoch - a.lastSeenEpoch));
+
+      document.getElementById("statTotal").textContent = `Total PCs: ${devices.length}`;
+      document.getElementById("statOnline").textContent = `Online: ${devices.filter(d => d.state === "ONLINE").length}`;
+      document.getElementById("statOffline").textContent = `Offline: ${devices.filter(d => d.state === "OFFLINE").length}`;
+      document.getElementById("statErrors").textContent = `Errors: ${devices.filter(d => d.state === "ERROR").length}`;
+
+      const filtered = devices.filter(d =>
+        d.resolvedLabel.toLowerCase().includes(q) ||
+        (d.pcName || "").toLowerCase().includes(q) ||
+        (d.userName || "").toLowerCase().includes(q) ||
+        (d.publicIp || "").toLowerCase().includes(q) ||
+        (d.localIp || "").toLowerCase().includes(q) ||
+        d.state.toLowerCase().includes(q)
+      );
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">No matching systems found. Download <code>aala.bat</code> and run it once on each laptop.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(d => {
+        let statePill = "";
+        if (d.state === "ONLINE") {
+          statePill = `<span class="pill"><span class="status-dot"></span>ONLINE</span>`;
+        } else if (d.state === "ERROR") {
+          statePill = `<span class="badge badge-event">ERROR</span>`;
+        } else {
+          statePill = `<span class="pill">OFFLINE</span>`;
+        }
+
+        const ageText = d.ageMinutes < 1 ? "Just now" : (d.ageMinutes < 1440 ? `${d.ageMinutes}m ago` : `${Math.floor(d.ageMinutes / 1440)}d ago`);
+
+        return `
+          <tr>
+            <td>${statePill}</td>
+            <td>
+              <div style="display:flex; gap:6px; align-items:center; min-width:210px;">
+                <input id="lbl-${escapeHtml(d.deviceId)}" type="text" value="${escapeHtml(d.resolvedLabel)}" placeholder="Assign name..." style="padding:6px 9px; font-size:12.5px;" />
+                <button class="btn btn-gold btn-sm" type="button" onclick="saveDeviceLabel('${escapeHtml(d.deviceId)}')">Save</button>
+              </div>
+            </td>
+            <td>
+              <strong>${escapeHtml(d.pcName || "Unknown")}</strong>
+              <div class="helper" style="margin-top:2px;">User: <strong>${escapeHtml(d.userName || "N/A")}</strong></div>
+            </td>
+            <td>
+              <code>${escapeHtml(d.publicIp || "N/A")}</code>
+              <button class="btn btn-outline btn-sm" type="button" onclick="copyText('${escapeHtml(d.publicIp)}', 'RDP IP')">Copy</button>
+            </td>
+            <td>
+              <code>${escapeHtml(d.localIp || "N/A")}</code>
+              <button class="btn btn-outline btn-sm" type="button" onclick="copyText('${escapeHtml(d.localIp)}', 'Local IP')">Copy</button>
+            </td>
+            <td>
+              <div><strong>${escapeHtml(d.lastSeenText || "—")}</strong> <span class="helper">(${ageText})</span></div>
+              <div class="helper">Trigger: ${escapeHtml(d.trigger || "Auto")}</div>
+              ${d.errorMsg && d.errorMsg !== "None" ? `<div class="helper">Fault: ${escapeHtml(d.errorMsg)}</div>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     function generateBatText() {
       const p1 = REPO_CFG.tParts[0];
       const p2 = REPO_CFG.tParts[1];
 
-      const psScript = [
-        "$ErrorActionPreference = 'SilentlyContinue'",
-        "$owner  = '" + REPO_CFG.owner + "'",
-        "$repo   = '" + REPO_CFG.repo + "'",
-        "$branch = '" + REPO_CFG.branch + "'",
-        "$path   = '" + REPO_CFG.historyPath + "'",
-        "$token  = '" + p1 + "' + '" + p2 + "'",
-        "$self   = if ($env:SELF_PATH) { $env:SELF_PATH } else { $MyInvocation.MyCommand.Path }",
-        "$intervalSec = 1800",
-        "$baseDir = [Environment]::GetFolderPath('CommonApplicationData')",
-        "$workDir = Join-Path $baseDir 'IpHistory'",
-        "$cacheFile = Join-Path $workDir 'last_state.txt'",
-        "$queueFile = Join-Path $workDir 'pending_queue.json'",
-        "$lockFile  = Join-Path $workDir 'agent.lock'",
-        "New-Item -ItemType Directory -Path $workDir -Force | Out-Null",
-        "try {",
-        "  $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
-        "  New-ItemProperty -Path $runKey -Name 'MakeJEasyIpAgent' -Value ('\"' + $self + '\"') -PropertyType String -Force | Out-Null",
-        "} catch {}",
-        "$currentPid = $PID",
-        "if (Test-Path $lockFile) {",
-        "  try {",
-        "    $oldPid = [int](Get-Content $lockFile -Raw).Trim()",
-        "    if ($oldPid -ne $currentPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) { exit 0 }",
-        "  } catch {}",
-        "}",
-        "Set-Content -Path $lockFile -Value $currentPid -NoNewline",
-        "function Sync-IpOnce([string]$mode) {",
-        "  $pub = $null",
-        "  $ipSources = @('https://api.ipify.org','https://ifconfig.me/ip','https://icanhazip.com','https://ipinfo.io/ip')",
-        "  for ($w = 0; $w -lt 12 -and -not $pub; $w++) {",
-        "    foreach ($src in $ipSources) {",
-        "      try {",
-        "        $val = (Invoke-RestMethod -Uri $src -TimeoutSec 5).ToString().Trim()",
-        "        if ($val -and $val.Length -lt 64) { $pub = $val; break }",
-        "      } catch {}",
-        "    }",
-        "    if (-not $pub) { Start-Sleep -Seconds 5 }",
-        "  }",
-        "  if (-not $pub) { $pub = 'Offline / Local-Only' }",
-        "  $pc = $env:COMPUTERNAME",
-        "  $user = $env:USERNAME",
-        "  $ips = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress)",
-        "  $loc = if ($ips.Count -gt 0) { $ips -join ', ' } else { 'N/A' }",
-        "  $stateKey = \"$loc|$pub|$self\"",
-        "  $prevState = if (Test-Path $cacheFile) { (Get-Content $cacheFile -Raw).Trim() } else { '' }",
-        "  $ev = if (-not $prevState) { \"$mode: First Run & Path Linked\" } elseif ($stateKey -ne $prevState) { \"$mode: IP / Path Updated\" } else { \"$mode: 30m Auto Sync\" }",
-        "  $now = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'",
-        "  $newRecord = [PSCustomObject]@{ time=$now; pcName=$pc; userName=$user; event=$ev; localIp=$loc; publicIp=$pub; scriptPath=$self; channel='REST-API' }",
-        "  $pending = @()",
-        "  if (Test-Path $queueFile) {",
-        "    try { $qRaw = Get-Content $queueFile -Raw; if ($qRaw) { $pending = @($qRaw | ConvertFrom-Json) } } catch {}",
-        "  }",
-        "  $batch = @($pending) + @($newRecord)",
-        "  $headers = @{ Authorization = ('Bearer ' + $token); Accept = 'application/vnd.github+json' }",
-        "  $apiUrl = \"https://api.github.com/repos/$owner/$repo/contents/$path\"",
-        "  $pushed = $false",
-        "  for ($attempt = 1; $attempt -le 5 -and -not $pushed; $attempt++) {",
-        "    try {",
-        "      $sha = $null",
-        "      $existingEntries = @()",
-        "      try {",
-        "        $getRes = Invoke-RestMethod -Uri ($apiUrl + '?ref=' + $branch) -Headers $headers -TimeoutSec 12",
-        "        $sha = $getRes.sha",
-        "        $b64Clean = ($getRes.content -replace '\\s','')",
-        "        if ($b64Clean) {",
-        "          $jsonStr = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64Clean))",
-        "          $parsed = $jsonStr | ConvertFrom-Json",
-        "          if ($parsed) { $existingEntries = @($parsed) }",
-        "        }",
-        "      } catch {}",
-        "      $merged = @($existingEntries) + @($batch)",
-        "      $outJson = $merged | ConvertTo-Json -Depth 5",
-        "      $outB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($outJson))",
-        "      $body = @{ message = \"Auto IP sync $pc ($now)\"; content = $outB64; branch = $branch }",
-        "      if ($sha) { $body.sha = $sha }",
-        "      Invoke-RestMethod -Uri $apiUrl -Method Put -Headers $headers -Body ($body | ConvertTo-Json -Depth 4) -ContentType 'application/json' -TimeoutSec 15 | Out-Null",
-        "      $pushed = $true",
-        "      if (Test-Path $queueFile) { Remove-Item $queueFile -Force }",
-        "      Set-Content -Path $cacheFile -Value $stateKey -NoNewline",
-        "    } catch { Start-Sleep -Seconds (Get-Random -Minimum 2 -Maximum 6) }",
-        "  }",
-        "  if (-not $pushed) {",
-        "    $newRecord.channel = 'Queued-Fallback'",
-        "    (@($batch) | ConvertTo-Json -Depth 5) | Set-Content -Path $queueFile -Encoding UTF8",
-        "    if (Get-Command git -ErrorAction SilentlyContinue) {",
-        "      $gitRepoDir = Join-Path $workDir 'repo_sync'",
-        "      if (-not (Test-Path (Join-Path $gitRepoDir '.git'))) {",
-        "        git clone --depth 1 --branch $branch \"https://x-access-token:$token@github.com/$owner/$repo.git\" $gitRepoDir 2>$null | Out-Null",
-        "      }",
-        "      if (Test-Path (Join-Path $gitRepoDir '.git')) {",
-        "        git -C $gitRepoDir pull origin $branch --rebase 2>$null | Out-Null",
-        "        $targetJson = Join-Path $gitRepoDir $path",
-        "        $gArr = @()",
-        "        if (Test-Path $targetJson) { try { $gArr = @((Get-Content $targetJson -Raw | ConvertFrom-Json)) } catch {} }",
-        "        foreach ($item in $batch) { $item.channel = 'Git-CLI-Fallback' }",
-        "        (@($gArr) + @($batch) | ConvertTo-Json -Depth 5) | Set-Content -Path $targetJson -Encoding UTF8",
-        "        git -C $gitRepoDir config user.name 'MakeJEasyAgent' 2>$null | Out-Null",
-        "        git -C $gitRepoDir config user.email 'agent@makejeasy.local' 2>$null | Out-Null",
-        "        git -C $gitRepoDir add $path 2>$null | Out-Null",
-        "        git -C $gitRepoDir commit -m \"Git fallback sync $pc $now\" 2>$null | Out-Null",
-        "        if (git -C $gitRepoDir push origin $branch 2>$null) {",
-        "          if (Test-Path $queueFile) { Remove-Item $queueFile -Force }",
-        "          Set-Content -Path $cacheFile -Value $stateKey -NoNewline",
-        "        }",
-        "      }",
-        "    }",
-        "  }",
-        "}",
-        "Sync-IpOnce 'Startup'",
-        "while ($true) {",
-        "  Start-Sleep -Seconds $intervalSec",
-        "  Sync-IpOnce 'Every-30m'",
-        "}"
-      ].join("\n");
+      const psScript = `
+$ErrorActionPreference = 'Continue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-      const encodedPs = encodeUtf8Base64(psScript);
+$owner  = '${REPO_CFG.owner}'
+$repo   = '${REPO_CFG.repo}'
+$branch = '${REPO_CFG.branch}'
+$path   = '${REPO_CFG.fleetPath}'
+$token  = '${p1}' + '${p2}'
 
-      return [
+$workDir = Join-Path $env:LOCALAPPDATA 'MakeJEasyAgent'
+$logFile = Join-Path $workDir 'agent.log'
+$psPath  = Join-Path $workDir 'agent.ps1'
+New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+
+function Write-Log($m) {
+  $line = "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m
+  Add-Content -Path $logFile -Value $line -ErrorAction SilentlyContinue
+}
+
+try {
+  $taskName = 'MakeJEasyFleetAgent'
+  $action   = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Scheduled"
+  $trigLogon = New-ScheduledTaskTrigger -AtLogOn
+  $trigLoop  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30)
+  $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+  Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($trigLogon, $trigLoop) -Settings $settings -Force | Out-Null
+} catch {
+  try {
+    $runKey = 'HKCU:\\Software\\Microsoft\\CurrentVersion\\Run'
+    New-ItemProperty -Path $runKey -Name 'MakeJEasyFleetAgent' -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"$psPath\`" Startup" -PropertyType String -Force | Out-Null
+  } catch {}
+}
+
+$triggerMode = if ($args.Count -gt 0) { $args[0] } else { 'Manual-Run' }
+Write-Log "Agent triggered via $triggerMode"
+
+$pcName   = $env:COMPUTERNAME
+$userName = $env:USERNAME
+$deviceId = ($pcName + '_' + $userName) -replace '[^a-zA-Z0-9_-]', '_'
+
+$ips = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike '*vEthernet*' } | Select-Object -ExpandProperty IPAddress)
+$localIp = if ($ips.Count -gt 0) { $ips -join ', ' } else { 'N/A' }
+
+$pubIp = $null
+$errDetail = 'None'
+$sources = @('https://api.ipify.org', 'https://ipinfo.io/ip', 'https://icanhazip.com')
+foreach ($src in $sources) {
+  try {
+    $val = (Invoke-RestMethod -Uri $src -TimeoutSec 8).ToString().Trim()
+    if ($val -and $val.Length -lt 64) { $pubIp = $val; break }
+  } catch {
+    $errDetail = "Public IP fetch warning: $($_.Exception.Message)"
+  }
+}
+if (-not $pubIp) {
+  $pubIp = 'Offline / Blocked'
+} else {
+  $errDetail = 'None'
+}
+
+$nowEpoch = [int][double]::Parse((Get-Date -UFormat %s))
+$nowText  = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+
+$headers = @{
+  Authorization  = "Bearer $token"
+  Accept         = 'application/vnd.github+json'
+  'User-Agent'   = 'MakeJEasy-Fleet-Agent'
+}
+$apiUrl = "https://api.github.com/repos/$owner/$repo/contents/$path"
+
+for ($try = 1; $try -le 4; $try++) {
+  try {
+    $sha = $null
+    $fleet = @{}
+    try {
+      $res = Invoke-RestMethod -Uri "$apiUrl?ref=$branch" -Headers $headers -Method Get -TimeoutSec 15
+      $sha = $res.sha
+      $rawJson = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(($res.content -replace '\\s','')))
+      $obj = $rawJson | ConvertFrom-Json
+      if ($obj) {
+        foreach ($prop in $obj.PSObject.Properties) {
+          $fleet[$prop.Name] = $prop.Value
+        }
+      }
+    } catch {
+      if ($_.Exception.Response.StatusCode.value__ -ne 404) {
+        throw $_
+      }
+    }
+
+    $existingLabel = ''
+    if ($fleet.ContainsKey($deviceId) -and $fleet[$deviceId].label) {
+      $existingLabel = $fleet[$deviceId].label
+    }
+
+    $fleet[$deviceId] = [PSCustomObject]@{
+      deviceId      = $deviceId
+      pcName        = $pcName
+      userName      = $userName
+      localIp       = $localIp
+      publicIp      = $pubIp
+      status        = if ($pubIp -eq 'Offline / Blocked') { 'ERROR' } else { 'OK' }
+      errorMsg      = $errDetail
+      trigger       = $triggerMode
+      lastSeenEpoch = $nowEpoch
+      lastSeenText  = $nowText
+      label         = $existingLabel
+    }
+
+    $jsonOut = $fleet | ConvertTo-Json -Depth 5
+    $b64Out  = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonOut))
+
+    $body = @{
+      message = "Heartbeat $pcName ($userName) -> $pubIp"
+      content = $b64Out
+      branch  = $branch
+    }
+    if ($sha) { $body.sha = $sha }
+
+    Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Put -Body ($body | ConvertTo-Json -Depth 4) -ContentType 'application/json' -TimeoutSec 20 | Out-Null
+    Write-Log "SUCCESS: Pushed $pcName ($userName) | Public=$pubIp | Local=$localIp"
+    break
+  } catch {
+    Write-Log "ERROR (Attempt $try): $($_.Exception.Message)"
+    Start-Sleep -Seconds (Get-Random -Minimum 2 -Maximum 5)
+  }
+}
+`.trim();
+
+      const b64Ps = encodeUtf8Base64(psScript);
+      const chunks = b64Ps.match(/.{1,120}/g) || [];
+
+      const bat = [
         "@echo off",
         "setlocal",
-        "set \"SELF_PATH=%~f0\"",
-        "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -Command \"$c=[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('" + encodedPs + "')); Invoke-Expression $c\"",
+        "set \"DIR=%LOCALAPPDATA%\\MakeJEasyAgent\"",
+        "if not exist \"%DIR%\" mkdir \"%DIR%\"",
+        "set \"B64=%DIR%\\payload.b64\"",
+        "set \"PS1=%DIR%\\agent.ps1\"",
+        "if exist \"%B64%\" del /f /q \"%B64%\""
+      ];
+
+      for (const c of chunks) {
+        bat.push(`echo ${c}>>"%B64%"`);
+      }
+
+      bat.push(
+        "certutil -decode -f \"%B64%\" \"%PS1%\" >nul 2>&1",
+        "del /f /q \"%B64%\" >nul 2>&1",
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%PS1%\" Initial-Install",
+        "echo.",
+        "echo ========================================================",
+        "echo  MakeJEasy Fleet Agent Installed & First Sync Completed!",
+        "echo  Auto-runs at Windows Logon + Every 30 Minutes.",
+        "echo  Log file: %LOCALAPPDATA%\\MakeJEasyAgent\\agent.log",
+        "echo ========================================================",
+        "timeout /t 4 >nul",
         "endlocal"
-      ].join("\r\n");
+      );
+
+      return bat.join("\r\n");
     }
 
     function downloadBatScript() {
@@ -395,194 +652,14 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setStatus("Downloaded aala.bat (Startup + Every 30m) — run once on target PC.");
+      setDiag("[OK] Downloaded <strong>aala.bat</strong>. Copy this file to all your laptops and double-click it once on each.");
     }
 
     function copyBatScript() {
       const text = generateBatText();
       navigator.clipboard?.writeText(text).then(() => {
-        setStatus("aala.bat copied to clipboard.");
-      }).catch(() => {
-        setStatus("Copy blocked by browser — click Download aala.bat.");
+        setDiag("[OK] <strong>aala.bat</strong> script copied to clipboard.");
       });
-    }
-
-    function getDeviceKey(row) {
-      return `${row.pcName || "Unknown"}|${row.localIp || ""}`;
-    }
-
-    async function fetchLabelsFromGitHub() {
-      try {
-        const url = `https://raw.githubusercontent.com/${REPO_CFG.owner}/${REPO_CFG.repo}/${REPO_CFG.branch}/${REPO_CFG.labelsPath}?t=${Date.now()}`;
-        const res = await fetch(url, { cache: "no-store" });
-        if (!res.ok) return;
-        const remoteLabels = await res.json();
-        if (remoteLabels && typeof remoteLabels === "object") {
-          pcLabels = { ...pcLabels, ...remoteLabels };
-          localStorage.setItem(LOCAL_LABELS_KEY, JSON.stringify(pcLabels));
-        }
-      } catch (_) {}
-    }
-
-    async function saveIpLabelFromButton(btnEl) {
-      const deviceKey = btnEl?.dataset?.deviceKey || "";
-      const inputEl = btnEl?.closest("div")?.querySelector("input[type='text']");
-      const labelVal = inputEl ? inputEl.value.trim() : "";
-      const sampleRow = ipLogs.find(r => getDeviceKey(r) === deviceKey);
-
-      if (!deviceKey) return;
-
-      if (labelVal) {
-        pcLabels[deviceKey] = labelVal;
-      } else {
-        delete pcLabels[deviceKey];
-      }
-      localStorage.setItem(LOCAL_LABELS_KEY, JSON.stringify(pcLabels));
-      lastJsonSignature = "";
-      renderIpLogs();
-      setStatus("Saving assigned name...");
-
-      try {
-        const apiUrl = `https://api.github.com/repos/${REPO_CFG.owner}/${REPO_CFG.repo}/contents/${REPO_CFG.labelsPath}`;
-        const headers = {
-          Authorization: `Bearer ${getToken()}`,
-          Accept: "application/vnd.github+json",
-          "Content-Type": "application/json"
-        };
-
-        let sha = null;
-        try {
-          const existingRes = await fetch(`${apiUrl}?ref=${REPO_CFG.branch}`, { headers });
-          if (existingRes.ok) {
-            const existingData = await existingRes.json();
-            sha = existingData.sha;
-          }
-        } catch (_) {}
-
-        const contentB64 = encodeUtf8Base64(JSON.stringify(pcLabels, null, 2));
-        const body = {
-          message: `Label ${sampleRow?.pcName || deviceKey} as ${labelVal || "Unassigned"}`,
-          content: contentB64,
-          branch: REPO_CFG.branch
-        };
-        if (sha) body.sha = sha;
-
-        const putRes = await fetch(apiUrl, {
-          method: "PUT",
-          headers,
-          body: JSON.stringify(body)
-        });
-
-        if (!putRes.ok) throw new Error(`HTTP ${putRes.status}`);
-        setStatus(`Saved "${labelVal || "Cleared"}" for ${sampleRow?.pcName || deviceKey}.`);
-      } catch (_) {
-        setStatus(`Saved "${labelVal || "Cleared"}" locally & queued.`);
-      }
-    }
-
-    async function fetchAllData(notify = true) {
-      if (isFetchingLiveData) return;
-      isFetchingLiveData = true;
-
-      const tbody = document.getElementById("ipTableBody");
-      const hasExistingRows = ipLogs.length > 0;
-
-      if (!hasExistingRows) {
-        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">Auto-fetching live IP logs &amp; assigned names from GitHub...</td></tr>`;
-      }
-      if (notify) setStatus("Syncing live records...");
-
-      await fetchLabelsFromGitHub();
-
-      try {
-        const rawUrl = `https://raw.githubusercontent.com/${REPO_CFG.owner}/${REPO_CFG.repo}/${REPO_CFG.branch}/${REPO_CFG.historyPath}?t=${Date.now()}`;
-        const res = await fetch(rawUrl, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const rawText = await res.text();
-        const data = JSON.parse(rawText);
-        const nextLogs = Array.isArray(data) ? data.slice().reverse() : [data];
-        const nextSignature = JSON.stringify({ logs: nextLogs, labels: pcLabels });
-
-        if (nextSignature !== lastJsonSignature || !hasExistingRows) {
-          lastJsonSignature = nextSignature;
-          ipLogs = nextLogs;
-          renderIpLogs();
-          if (notify) setStatus(`Synced ${ipLogs.length} record(s).`);
-        } else if (notify) {
-          setStatus("Already up to date.");
-        }
-      } catch (_) {
-        if (!hasExistingRows) {
-          ipLogs = [];
-          document.getElementById("ipLogCount").textContent = "0 Records";
-          tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">Waiting for first <code>aala.bat</code> sync... Download <code>aala.bat</code>, run it once on any system, and live records will appear automatically.</td></tr>`;
-        }
-        if (notify) setStatus("Waiting for first system sync...");
-      } finally {
-        isFetchingLiveData = false;
-      }
-    }
-
-    function renderIpLogs() {
-      const q = document.getElementById("ipSearchBox").value.trim().toLowerCase();
-      const tbody = document.getElementById("ipTableBody");
-      const countEl = document.getElementById("ipLogCount");
-
-      const activeInput = document.activeElement;
-      const activeKey = activeInput && activeInput.dataset && activeInput.dataset.deviceKey ? activeInput.dataset.deviceKey : null;
-
-      const filtered = ipLogs
-        .map((item) => {
-          const deviceKey = getDeviceKey(item);
-          return { item, deviceKey, ownerName: pcLabels[deviceKey] || "" };
-        })
-        .filter(({ item, ownerName }) =>
-          ownerName.toLowerCase().includes(q) ||
-          (item.pcName || "").toLowerCase().includes(q) ||
-          (item.userName || "").toLowerCase().includes(q) ||
-          (item.localIp || "").toLowerCase().includes(q) ||
-          (item.publicIp || "").toLowerCase().includes(q) ||
-          (item.scriptPath || "").toLowerCase().includes(q) ||
-          (item.channel || "").toLowerCase().includes(q) ||
-          (item.event || "").toLowerCase().includes(q) ||
-          (item.time || "").toLowerCase().includes(q)
-        );
-
-      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "Record" : "Records"}`;
-
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">No matching IP records found.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(({ item, deviceKey, ownerName }) => `
-        <tr>
-          <td>${escapeHtml(item.time || "—")}</td>
-          <td>
-            <div style="display:flex; gap:6px; align-items:center; min-width:220px;">
-              <input data-device-key="${escapeHtml(deviceKey)}" type="text" value="${escapeHtml(ownerName)}" placeholder="Kiss ki IP hai? Name likhein..." style="padding:6px 9px; font-size:12.5px;" />
-              <button class="btn btn-gold btn-sm" type="button" data-device-key="${escapeHtml(deviceKey)}" onclick="saveIpLabelFromButton(this)">Save</button>
-            </div>
-          </td>
-          <td>
-            <strong>${escapeHtml(item.pcName || "Unknown")}</strong>
-            ${item.userName ? `<div class="helper" style="margin-top:2px;">User: ${escapeHtml(item.userName)}</div>` : ""}
-          </td>
-          <td><code>${escapeHtml(item.localIp || "N/A")}</code></td>
-          <td><code>${escapeHtml(item.publicIp || "N/A")}</code></td>
-          <td>
-            <span class="badge badge-event">${escapeHtml(item.event || "Active")}</span>
-            ${item.channel ? `<span class="pill" style="margin-left:4px; padding:2px 8px; font-size:11px;">${escapeHtml(item.channel)}</span>` : ""}
-            ${item.scriptPath ? `<div class="helper" style="margin-top:4px; word-break:break-all;"><code>${escapeHtml(item.scriptPath)}</code></div>` : ""}
-          </td>
-        </tr>
-      `).join("");
-
-      if (activeKey) {
-        const el = tbody.querySelector(`input[data-device-key="${CSS.escape(activeKey)}"]`);
-        if (el) el.focus();
-      }
     }
 
     function saveNames() {
@@ -638,24 +715,11 @@
     }
 
     renderNames();
-    updateTimerBadge();
-    fetchAllData(false);
-
+    detectBrowserIp();
+    fetchAllDevices(false);
     setInterval(() => {
-      if (remainingSec > 0) {
-        remainingSec -= 1;
-      } else {
-        remainingSec = REPO_CFG.syncIntervalSec;
-        fetchAllData(false);
-      }
-      updateTimerBadge();
-    }, 1000);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        fetchAllData(false);
-      }
-    });
+      if (!document.hidden) fetchAllDevices(false);
+    }, 20000);
   </script>
 </body>
 </html>
