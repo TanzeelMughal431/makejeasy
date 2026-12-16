@@ -5,6 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Windows IP Dashboard — MakeJEasy Pro</title>
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    .gui-map {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .node-tile {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .status-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .status-online {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.12);
+      border-color: rgba(74, 222, 128, 0.35);
+    }
+    .status-offline {
+      color: #f87171;
+      background: rgba(248, 113, 113, 0.12);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    .meta-line {
+      font-size: 13px;
+      margin: 4px 0;
+      color: var(--text-muted);
+    }
+    .meta-line strong, .meta-line code {
+      color: inherit;
+    }
+    .ip-trail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .ip-chip {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      font-family: monospace;
+    }
+    .compare-ok {
+      color: #4ade80;
+      font-size: 12px;
+    }
+    .compare-alert {
+      color: #fbbf24;
+      font-size: 12px;
+    }
+  </style>
 </head>
 <body>
   <main class="container">
@@ -13,7 +80,7 @@
         <div class="brand-mark">IP</div>
         <div>
           <h1>Windows IP Dashboard</h1>
-          <p class="subtitle">System user and current RDP public IPv4</p>
+          <p class="subtitle">Live Online/Offline map, 3-field identity check &amp; last 3 IPs</p>
         </div>
       </div>
       <div class="row" style="margin-bottom: 0;">
@@ -23,17 +90,25 @@
     </header>
 
     <section class="card">
-      <p class="helper" id="message" role="status" aria-live="polite">Choose Setup to enroll a PC, or refresh to load the latest fleet data.</p>
-      <div class="table-wrap">
+      <p class="helper" id="message" role="status" aria-live="polite">Click Get / Refresh IPs to check live Online/Offline status and compare PC, User &amp; IP.</p>
+
+      <div id="guiMap" class="gui-map" aria-label="Fleet GUI Map">
+        <div class="node-tile">
+          <div class="meta-line">No fleet nodes loaded yet.</div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top: 18px;">
         <table>
           <thead>
             <tr>
-              <th>System User (PC Name)</th>
-              <th>RDP Public IPv4 Address</th>
+              <th>Status</th>
+              <th>System User (PC Name) &amp; 3-Point Match</th>
+              <th>Current IPv4 &amp; Last 3 IPs</th>
             </tr>
           </thead>
           <tbody id="deviceRows">
-            <tr><td colspan="2" style="color: var(--text-muted);">No data loaded.</td></tr>
+            <tr><td colspan="3" style="color: var(--text-muted);">No data loaded.</td></tr>
           </tbody>
         </table>
       </div>
@@ -42,7 +117,8 @@
 
   <script>
     const API_PATH = "/.netlify/functions/fleet";
-    const FRESH_AFTER_MS = 35 * 60 * 1000;
+    const ONLINE_WINDOW_MS = 90 * 1000; // 90 seconds from last report/refresh
+    const HISTORY_STORAGE_KEY = "windowpiece_ip_history_v1";
     const dashboardToken = "425ca6f015814a8afc451a482aaa3c440e72d3794d3ad9099a4c4b58f2bd94ec";
 
     function showMessage(message, isError) {
@@ -118,61 +194,119 @@
         addDownload("./WindowPiece.exe", "WindowPiece.exe");
         addDownload(configUrl, "WindowPiece.config.json");
         window.setTimeout(() => URL.revokeObjectURL(configUrl), 30000);
-        showMessage("Setup files downloaded. Keep both together and private. Run the EXE and confirm installation on the target PC; allow multiple downloads if your browser asks.", false);
+        showMessage("Setup files downloaded. Keep WindowPiece.exe and WindowPiece.config.json together.", false);
       } catch (error) {
         showMessage(`Setup failed: ${error.message}`, true);
       }
     }
 
-    function makeCell(text) {
-      const td = document.createElement("td");
-      td.textContent = text === "" ? "" : (text || "—");
-      return td;
+    function loadIpHistoryMap() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveIpHistoryMap(map) {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(map));
+      } catch {
+        // Ignore storage quota issues
+      }
+    }
+
+    function normalizeKey(device) {
+      const pc = (device.pcName || device.label || "unknown-pc").trim().toLowerCase();
+      const user = (device.userName || "unknown-user").trim().toLowerCase();
+      return `${pc}::${user}`;
+    }
+
+    // Deduplicate devices and record last 3 IPs per system
+    function processDevices(rawDevices, requestedAtMs) {
+      const list = Array.isArray(rawDevices) ? rawDevices : [];
+      const historyMap = loadIpHistoryMap();
+      const deduped = new Map();
+
+      for (const item of list) {
+        const key = normalizeKey(item);
+        const currentTime = Date.parse(item.receivedAt || item.updatedAt || "") || 0;
+        const existing = deduped.get(key);
+        const existingTime = existing ? (Date.parse(existing.receivedAt || existing.updatedAt || "") || 0) : -1;
+
+        if (!existing || currentTime >= existingTime) {
+          deduped.set(key, {
+            ...item,
+            _dedupeKey: key,
+            _receivedMs: currentTime
+          });
+        }
+      }
+
+      const now = Date.now();
+      const result = [];
+
+      for (const [key, device] of deduped.entries()) {
+        const ip = (device.publicIp || "").trim();
+        const prevIps = Array.isArray(historyMap[key]) ? historyMap[key] : [];
+        const backendIps = Array.isArray(device.ipHistory)
+          ? device.ipHistory.map(x => (typeof x === "string" ? x : x && x.ip)).filter(Boolean)
+          : [];
+
+        const combinedIps = [];
+        const pushUniqueRecent = (candidate) => {
+          if (!candidate) return;
+          if (combinedIps[combinedIps.length - 1] !== candidate) {
+            combinedIps.push(candidate);
+          }
+        };
+
+        for (const oldIp of [...prevIps, ...backendIps]) {
+          pushUniqueRecent(oldIp);
+        }
+        if (ip && ip !== "Unavailable") {
+          pushUniqueRecent(ip);
+        }
+
+        // Keep only the last 3 distinct sequential IPs
+        const last3Ips = combinedIps.slice(-3).reverse();
+        historyMap[key] = [...last3Ips].reverse();
+
+        const respondedSinceRefresh = Number.isFinite(requestedAtMs) && device._receivedMs >= requestedAtMs;
+        const recentHeartbeat = device._receivedMs > 0 && (now - device._receivedMs) <= ONLINE_WINDOW_MS;
+        const isOnline = Boolean(respondedSinceRefresh || recentHeartbeat);
+
+        const pcName = (device.pcName || "Unknown PC").trim();
+        const userName = (device.userName || "Unknown").trim();
+        const hasAllThree = Boolean(pcName !== "Unknown PC" && userName !== "Unknown" && ip && ip !== "Unavailable");
+
+        result.push({
+          ...device,
+          pcName,
+          userName,
+          publicIp: ip || "Unavailable",
+          isOnline,
+          last3Ips,
+          hasAllThree
+        });
+      }
+
+      saveIpHistoryMap(historyMap);
+      return result;
     }
 
     async function copyIp(ip) {
-      if (!ip) {
+      if (!ip || ip === "Unavailable") {
         showMessage("No public IPv4 address is available to copy.", true);
         return;
       }
       try {
         await navigator.clipboard.writeText(ip);
-        showMessage("Public IPv4 copied.", false);
+        showMessage(`Copied IPv4: ${ip}`, false);
       } catch (error) {
         showMessage(`Copy failed: ${error.message}`, true);
-      }
-    }
-
-    function renderDevices(devices) {
-      const tbody = document.getElementById("deviceRows");
-      tbody.replaceChildren();
-      if (!devices.length) {
-        const row = document.createElement("tr");
-        const empty = makeCell("No registered PCs yet. Choose Setup on each PC you administer.");
-        empty.colSpan = 2;
-        empty.style.color = "var(--text-muted)";
-        row.append(empty);
-        tbody.append(row);
-        return;
-      }
-
-      for (const device of devices) {
-        const row = document.createElement("tr");
-        const identity = makeCell("");
-        const pcName = document.createElement("strong");
-        pcName.textContent = device.pcName || "Unknown PC";
-        const userName = document.createElement("div");
-        userName.className = "helper";
-        userName.textContent = `User: ${device.userName || "Unknown"}`;
-        identity.append(pcName, userName);
-
-        const address = makeCell("");
-        const ip = document.createElement("code");
-        ip.textContent = device.publicIp || "Unavailable";
-        address.append(ip, document.createTextNode(" "));
-        address.appendChild(makeCopyButton(device.publicIp));
-        row.append(identity, address);
-        tbody.append(row);
       }
     }
 
@@ -185,6 +319,102 @@
       return button;
     }
 
+    function renderDevices(devices) {
+      const mapContainer = document.getElementById("guiMap");
+      const tbody = document.getElementById("deviceRows");
+
+      mapContainer.replaceChildren();
+      tbody.replaceChildren();
+
+      if (!devices.length) {
+        mapContainer.innerHTML = `<div class="node-tile"><div class="meta-line">No unique PCs found yet. Click Setup to enroll a PC.</div></div>`;
+        tbody.innerHTML = `<tr><td colspan="3" style="color: var(--text-muted);">No registered PCs yet.</td></tr>`;
+        return;
+      }
+
+      for (const device of devices) {
+        // 1. GUI Map Tile
+        const tile = document.createElement("div");
+        tile.className = "node-tile";
+
+        const top = document.createElement("div");
+        top.className = "node-top";
+
+        const title = document.createElement("strong");
+        title.textContent = device.pcName;
+
+        const badge = document.createElement("span");
+        badge.className = `status-pill ${device.isOnline ? "status-online" : "status-offline"}`;
+        badge.textContent = device.isOnline ? "Online" : "Offline";
+
+        top.append(title, badge);
+
+        const userLine = document.createElement("div");
+        userLine.className = "meta-line";
+        userLine.textContent = `User: ${device.userName}`;
+
+        const ipLine = document.createElement("div");
+        ipLine.className = "meta-line";
+        ipLine.innerHTML = `IP: <code>${device.publicIp}</code>`;
+
+        const compareLine = document.createElement("div");
+        compareLine.className = device.hasAllThree ? "compare-ok" : "compare-alert";
+        compareLine.textContent = device.hasAllThree
+          ? `3-Point Verified: ${device.pcName} | ${device.userName} | ${device.publicIp}`
+          : "Incomplete 3-Point Data (PC/User/IP)";
+
+        const trailLabel = document.createElement("div");
+        trailLabel.className = "meta-line";
+        trailLabel.style.marginTop = "8px";
+        trailLabel.textContent = "Last 3 IPs:";
+
+        const trail = document.createElement("div");
+        trail.className = "ip-trail";
+        const ipsToShow = device.last3Ips.length ? device.last3Ips : [device.publicIp];
+        ipsToShow.forEach((itemIp, idx) => {
+          const chip = document.createElement("span");
+          chip.className = "ip-chip";
+          chip.textContent = idx === 0 ? `${itemIp} (Latest)` : itemIp;
+          trail.append(chip);
+        });
+
+        tile.append(top, userLine, ipLine, compareLine, trailLabel, trail);
+        mapContainer.append(tile);
+
+        // 2. Table Row
+        const row = document.createElement("tr");
+
+        const statusTd = document.createElement("td");
+        const rowBadge = document.createElement("span");
+        rowBadge.className = `status-pill ${device.isOnline ? "status-online" : "status-offline"}`;
+        rowBadge.textContent = device.isOnline ? "Online" : "Offline";
+        statusTd.append(rowBadge);
+
+        const identityTd = document.createElement("td");
+        const pcStrong = document.createElement("strong");
+        pcStrong.textContent = device.pcName;
+        const userDiv = document.createElement("div");
+        userDiv.className = "helper";
+        userDiv.textContent = `User: ${device.userName}`;
+        const cmpDiv = document.createElement("div");
+        cmpDiv.className = device.hasAllThree ? "compare-ok" : "compare-alert";
+        cmpDiv.textContent = device.hasAllThree ? "Match OK (PC + User + IP)" : "Check PC / User / IP";
+        identityTd.append(pcStrong, userDiv, cmpDiv);
+
+        const ipTd = document.createElement("td");
+        const currentIpCode = document.createElement("code");
+        currentIpCode.textContent = device.publicIp;
+        const historySmall = document.createElement("div");
+        historySmall.className = "helper";
+        historySmall.style.marginTop = "4px";
+        historySmall.textContent = `Last 3 IPs: ${ipsToShow.join(" → ")}`;
+
+        ipTd.append(currentIpCode, document.createTextNode(" "), makeCopyButton(device.publicIp), historySmall);
+        row.append(statusTd, identityTd, ipTd);
+        tbody.append(row);
+      }
+    }
+
     function sleep(milliseconds) {
       return new Promise(resolve => window.setTimeout(resolve, milliseconds));
     }
@@ -192,47 +422,40 @@
     async function refreshIps() {
       try {
         if (!authorizeDashboard()) return;
-        showMessage("Requesting fresh IP reports from registered PCs...", false);
+        showMessage("Checking live Online/Offline status and refreshing IPs...", false);
         const refreshRequest = await apiRequest("request-refresh", { method: "POST", body: {} });
-        const deviceIds = Array.isArray(refreshRequest.deviceIds) ? refreshRequest.deviceIds : [];
-        const requestedAt = Date.parse(refreshRequest.requestedAt || "");
+        const requestedAtMs = Date.parse(refreshRequest.requestedAt || "");
         let result = await apiRequest("list");
 
-        function renderFreshDevices() {
-          const now = Date.now();
-          const devices = (Array.isArray(result.devices) ? result.devices : []).filter(device => {
-            const received = Date.parse(device.receivedAt || "");
-            return Number.isFinite(received) && now - received <= FRESH_AFTER_MS;
-          });
-          renderDevices(devices);
-          return devices;
-        }
+        let processed = processDevices(result.devices, requestedAtMs);
+        renderDevices(processed);
 
-        let devices = renderFreshDevices();
-        if (deviceIds.length === 0) {
-          showMessage("No enrolled PCs are available to refresh.", false);
+        if (processed.length === 0) {
+          showMessage("No registered PCs found.", false);
           return;
         }
 
-        const deadline = Date.now() + 100000;
-        let responseCount = 0;
-        do {
-          const responded = new Set(devices
-            .filter(device => Date.parse(device.receivedAt || "") >= requestedAt)
-            .map(device => device.deviceId));
-          responseCount = deviceIds.filter(deviceId => responded.has(deviceId)).length;
-          if (responseCount === deviceIds.length || Date.now() >= deadline) break;
+        // Quick poll for up to 16 seconds (every 2s) so immediate responses show right away
+        const deadline = Date.now() + 16000;
+        while (Date.now() < deadline) {
+          const allResponded = Number.isFinite(requestedAtMs) &&
+            processed.every(d => d._receivedMs >= requestedAtMs);
+          if (allResponded) break;
 
-          showMessage(`Waiting for fresh reports (agents check every 60 seconds): ${responseCount} of ${deviceIds.length} PC(s)...`, false);
-          await sleep(5000);
+          const onlineCount = processed.filter(d => d.isOnline).length;
+          showMessage(`Live check: ${onlineCount} Online / ${processed.length - onlineCount} Offline (${processed.length} unique PCs)...`, false);
+          await sleep(2000);
           result = await apiRequest("list");
-          devices = renderFreshDevices();
-        } while (true);
+          processed = processDevices(result.devices, requestedAtMs);
+          renderDevices(processed);
+        }
 
-        const suffix = responseCount === deviceIds.length
-          ? "All enrolled PCs responded."
-          : `${deviceIds.length - responseCount} PC(s) did not respond; they may be offline.`;
-        showMessage(`Updated ${new Date().toLocaleTimeString()}. Fresh reports from ${responseCount} of ${deviceIds.length} PC(s). ${suffix}`, responseCount < deviceIds.length);
+        const onlineCount = processed.filter(d => d.isOnline).length;
+        const offlineCount = processed.length - onlineCount;
+        showMessage(
+          `Updated ${new Date().toLocaleTimeString()} — ${processed.length} unique PC(s): ${onlineCount} Online, ${offlineCount} Offline.`,
+          false
+        );
       } catch (error) {
         showMessage(`Could not load fleet data: ${error.message}`, true);
       }
