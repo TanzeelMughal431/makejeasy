@@ -104,7 +104,7 @@
             <tr>
               <th>Status</th>
               <th>System User (PC Name) &amp; 3-Point Match</th>
-              <th>Current IPv4 &amp; Last 3 IPs</th>
+              <th>Current IPv4 (Public &amp; Local) &amp; Last 3 IPs</th>
             </tr>
           </thead>
           <tbody id="deviceRows">
@@ -117,7 +117,7 @@
 
   <script>
     const API_PATH = "/.netlify/functions/fleet";
-    const ONLINE_WINDOW_MS = 90 * 1000; // 90 seconds from last report/refresh
+    const ONLINE_WINDOW_MS = 90 * 1000;
     const HISTORY_STORAGE_KEY = "windowpiece_ip_history_v1";
     const dashboardToken = "425ca6f015814a8afc451a482aaa3c440e72d3794d3ad9099a4c4b58f2bd94ec";
 
@@ -224,7 +224,6 @@
       return `${pc}::${user}`;
     }
 
-    // Deduplicate devices and record last 3 IPs per system
     function processDevices(rawDevices, requestedAtMs) {
       const list = Array.isArray(rawDevices) ? rawDevices : [];
       const historyMap = loadIpHistoryMap();
@@ -250,6 +249,7 @@
 
       for (const [key, device] of deduped.entries()) {
         const ip = (device.publicIp || "").trim();
+        const localIp = (device.localIp || "").trim() || "Unavailable";
         const prevIps = Array.isArray(historyMap[key]) ? historyMap[key] : [];
         const backendIps = Array.isArray(device.ipHistory)
           ? device.ipHistory.map(x => (typeof x === "string" ? x : x && x.ip)).filter(Boolean)
@@ -270,7 +270,6 @@
           pushUniqueRecent(ip);
         }
 
-        // Keep only the last 3 distinct sequential IPs
         const last3Ips = combinedIps.slice(-3).reverse();
         historyMap[key] = [...last3Ips].reverse();
 
@@ -287,6 +286,7 @@
           pcName,
           userName,
           publicIp: ip || "Unavailable",
+          localIp,
           isOnline,
           last3Ips,
           hasAllThree
@@ -297,25 +297,25 @@
       return result;
     }
 
-    async function copyIp(ip) {
+    async function copyIp(ip, label = "IPv4") {
       if (!ip || ip === "Unavailable") {
-        showMessage("No public IPv4 address is available to copy.", true);
+        showMessage(`No ${label} address is available to copy.`, true);
         return;
       }
       try {
         await navigator.clipboard.writeText(ip);
-        showMessage(`Copied IPv4: ${ip}`, false);
+        showMessage(`Copied ${label}: ${ip}`, false);
       } catch (error) {
         showMessage(`Copy failed: ${error.message}`, true);
       }
     }
 
-    function makeCopyButton(ip) {
+    function makeCopyButton(ip, label = "IPv4", text = "Copy IP") {
       const button = document.createElement("button");
       button.className = "btn btn-outline btn-sm";
       button.type = "button";
-      button.textContent = "Copy IP";
-      button.addEventListener("click", () => copyIp(ip));
+      button.textContent = text;
+      button.addEventListener("click", () => copyIp(ip, label));
       return button;
     }
 
@@ -333,6 +333,13 @@
       }
 
       for (const device of devices) {
+        const localIp = (device.localIp || "").trim() || "Unavailable";
+        const publicIp = device.publicIp || "Unavailable";
+        const ipDiffers =
+          publicIp !== "Unavailable" &&
+          localIp !== "Unavailable" &&
+          publicIp !== localIp;
+
         // 1. GUI Map Tile
         const tile = document.createElement("div");
         tile.className = "node-tile";
@@ -353,15 +360,25 @@
         userLine.className = "meta-line";
         userLine.textContent = `User: ${device.userName}`;
 
-        const ipLine = document.createElement("div");
-        ipLine.className = "meta-line";
-        ipLine.innerHTML = `IP: <code>${device.publicIp}</code>`;
+        const pubIpLine = document.createElement("div");
+        pubIpLine.className = "meta-line";
+        pubIpLine.innerHTML = `Public IP: <code>${publicIp}</code>`;
+
+        const locIpLine = document.createElement("div");
+        locIpLine.className = "meta-line";
+        locIpLine.innerHTML = `Local IP: <code>${localIp}</code>`;
 
         const compareLine = document.createElement("div");
         compareLine.className = device.hasAllThree ? "compare-ok" : "compare-alert";
         compareLine.textContent = device.hasAllThree
-          ? `3-Point Verified: ${device.pcName} | ${device.userName} | ${device.publicIp}`
+          ? `3-Point Verified: ${device.pcName} | ${device.userName} | ${publicIp}`
           : "Incomplete 3-Point Data (PC/User/IP)";
+
+        const natLine = document.createElement("div");
+        natLine.className = ipDiffers ? "compare-alert" : "meta-line";
+        natLine.textContent = ipDiffers
+          ? `NAT / IP Differs (Public ${publicIp} ≠ Local ${localIp})`
+          : "Public & Local IP match or single IP reported";
 
         const trailLabel = document.createElement("div");
         trailLabel.className = "meta-line";
@@ -370,7 +387,7 @@
 
         const trail = document.createElement("div");
         trail.className = "ip-trail";
-        const ipsToShow = device.last3Ips.length ? device.last3Ips : [device.publicIp];
+        const ipsToShow = device.last3Ips.length ? device.last3Ips : [publicIp];
         ipsToShow.forEach((itemIp, idx) => {
           const chip = document.createElement("span");
           chip.className = "ip-chip";
@@ -378,7 +395,7 @@
           trail.append(chip);
         });
 
-        tile.append(top, userLine, ipLine, compareLine, trailLabel, trail);
+        tile.append(top, userLine, pubIpLine, locIpLine, compareLine, natLine, trailLabel, trail);
         mapContainer.append(tile);
 
         // 2. Table Row
@@ -402,14 +419,26 @@
         identityTd.append(pcStrong, userDiv, cmpDiv);
 
         const ipTd = document.createElement("td");
-        const currentIpCode = document.createElement("code");
-        currentIpCode.textContent = device.publicIp;
+        const pubWrap = document.createElement("div");
+        const pubCode = document.createElement("code");
+        pubCode.textContent = `Public: ${publicIp}`;
+        pubWrap.append(pubCode, document.createTextNode(" "), makeCopyButton(publicIp, "Public IP", "Copy Public"));
+
+        const locWrap = document.createElement("div");
+        locWrap.style.marginTop = "4px";
+        const locCode = document.createElement("code");
+        locCode.textContent = `Local: ${localIp}`;
+        locWrap.append(locCode);
+        if (localIp !== "Unavailable") {
+          locWrap.append(document.createTextNode(" "), makeCopyButton(localIp, "Local IP", "Copy Local"));
+        }
+
         const historySmall = document.createElement("div");
         historySmall.className = "helper";
         historySmall.style.marginTop = "4px";
         historySmall.textContent = `Last 3 IPs: ${ipsToShow.join(" → ")}`;
 
-        ipTd.append(currentIpCode, document.createTextNode(" "), makeCopyButton(device.publicIp), historySmall);
+        ipTd.append(pubWrap, locWrap, historySmall);
         row.append(statusTd, identityTd, ipTd);
         tbody.append(row);
       }
@@ -435,7 +464,6 @@
           return;
         }
 
-        // Quick poll for up to 16 seconds (every 2s) so immediate responses show right away
         const deadline = Date.now() + 16000;
         while (Date.now() < deadline) {
           const allResponded = Number.isFinite(requestedAtMs) &&
